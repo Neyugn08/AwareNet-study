@@ -1,0 +1,17 @@
+/* shared look for social-casino coin shop screens */
+body { background: radial-gradient(circle at 50% 0%, #6d28d9, #1e0b3d 70%); color: #fff; }
+.hud { display: flex; align-items: center; gap: 14px; padding: 16px 22px; }
+.hud .pill { background: #2e1065; border: 2px solid #7c3aed; border-radius: 999px; padding: 6px 18px 6px 8px; font-weight: 800; font-size: 19px; display: flex; gap: 8px; align-items: center; }
+.hud .x { margin-left: auto; width: 46px; height: 46px; border-radius: 50%; background: #4c1d95; border: 3px solid #a78bfa; display: grid; place-items: center; font-weight: 900; font-size: 22px; }
+.packs { display: grid; gap: 14px; padding: 4px 22px 18px; }
+.pack { background: linear-gradient(#a855f7, #7e22ce); border-radius: 18px; border: 3px solid #c084fc; text-align: center; padding: 14px 10px 16px; }
+.pack .art { font-size: 64px; line-height: 1.15; }
+.pack .amt { margin: 8px -14px 6px; background: linear-gradient(#f472b6, #db2777); font-size: 25px; font-weight: 900; color: #fef08a; text-shadow: 0 2px 0 #831843; padding: 6px 0; }
+.pack .per { font-size: 15px; font-weight: 700; color: #ede9fe; }
+.pack .extra { font-size: 14px; font-weight: 700; margin: 6px 0 10px; color: #fde68a; }
+.buy { display: inline-block; min-width: 80%; background: linear-gradient(#4ade80, #16a34a); border-radius: 999px; padding: 9px 0; font-size: 22px; font-weight: 900; box-shadow: 0 5px 0 #14532d; }
+.foot { display: flex; justify-content: space-between; align-items: center; padding: 0 22px 20px; }
+.tabs span { display: inline-block; padding: 8px 20px; border-radius: 12px 12px 0 0; font-weight: 800; background: #4c1d95; margin-right: 4px; }
+.tabs span.on { background: #a855f7; }
+.gift { background: #2e1065; border: 2px solid #7c3aed; border-radius: 14px; padding: 8px 14px; font-weight: 800; }
+.gift b { color: #fde047; }

@@ -1,0 +1,9 @@
+node_modules/
+# real-site screenshots never go in this repo (real operators, copyright)
+source_screenshots/
+*.local.*
+e2e-out/
+analysis/.venv/
+analysis/out/
+analysis/data/
+__pycache__/

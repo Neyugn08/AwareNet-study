@@ -1,0 +1,9 @@
+@import url('https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800;900&family=Merriweather:wght@700;900&display=swap');
+/* Shared base for the staged browsing pages. Pages are shown inside the study site's simulated browser
+   frame, so they carry no browser chrome of their own; they must read well from 360px to 1100px wide. */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'Be Vietnam Pro', system-ui, sans-serif; color: #111827; -webkit-font-smoothing: antialiased; }
+img { max-width: 100%; }
+.wrap { max-width: 1000px; margin: 0 auto; padding: 0 16px; }
+.num { font-variant-numeric: tabular-nums; }
+.scroll-x { overflow-x: auto; }
