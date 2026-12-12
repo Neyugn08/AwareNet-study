@@ -75,7 +75,21 @@ IP, user agent or URL is stored. Progress is kept in localStorage, so a reload r
    it in `paymentFormUrl` with `{code}` in place of `XXX`. Same for `retestPaymentFormUrl`.
 3. Fill `contact` and `paymentText`; decide `retestEnabled` (proposal 4.5 go/no-go) and `withdrawBy`.
 4. Push to GitHub (public repo) -> Settings -> Pages -> Deploy from branch `main`, folder `/`.
-5. Run one `?pilot=1` session yourself and check the row appears in the Sheet.
+5. Run one `?pilot=1` session yourself and check the row appears in the Sheet. Then DELETE that
+   row from `sessions`: completed pilot rows count toward the pilot cap.
+
+### What is open (Apps Script -> Project Settings -> Script properties; no re-deploy needed)
+
+| Property | Values | Effect |
+|---|---|---|
+| `PHASE` | `pilot` (default if missing), `main`, `closed` | pilot: only `?pilot=1` works, up to `PILOT_CAP`; main: only the main link works; closed: no new starts, sessions in progress can still be submitted |
+| `PILOT_CAP` | number, default 15 | A place = a completed pilot session, or a start (past the screener) in the last 90 min not yet submitted |
+| `MAIN_CAP` | number, default 175 (for ~150 valid) | Same counting for the main study. Counts COMPLETED sessions, not valid ones: raise it if exclusions leave fewer than 150 valid (stop rule: 150 valid or 22/12) |
+| `RETEST` | `open` | `retest.html` accepts answers; anything else = closed |
+
+`?dev=1` is never locked (it sends nothing). Closed links show "Khảo sát hiện chưa mở"; a full pilot
+shows "Đợt thử nghiệm đã đủ người". When the pilot ends: set `PHASE` to `closed` until the
+preregistration is done, then `main`.
 
 ### Data (`sessions` sheet, column `json`; long rows continue in the next columns)
 

@@ -3,23 +3,94 @@
 // New deployment -> Web app, Execute as: Me, Who has access: Anyone -> copy the /exec URL into
 // study/js/config.js (endpoint). Re-deploy (Manage deployments -> edit -> New version) after edits.
 //
-// GET  ?action=assign&pilot=0|1  -> {ok, arm, order, slot}: block randomisation, blocks of 6
+// GET  ?action=assign&pilot=0|1&sid=  -> {ok, arm, order, slot}: block randomisation, blocks of 6
 //      (3 arms x 2 form orders, shuffled per block); pilot and main have separate sequences.
+//      Refused with {ok:false, error:'full'|'closed'} when that part of the study is not open.
+// GET  ?action=status&part=pilot|main|retest -> {ok, open, reason}: checked on the first screen.
 // POST text/plain JSON            -> {ok} after validation; one row per completed session
 //      ("sessions"), per screen-out ("screenouts", reason only) or per retest ("retest").
 // Apps Script never sees the participant's IP address, so none is stored.
+//
+// WHAT IS OPEN is set in Project Settings -> Script properties (no re-deploy needed):
+//   PHASE      'pilot' (default if missing) | 'main' | 'closed'
+//                pilot : pilot link open up to PILOT_CAP people; main link closed
+//                main  : main link open up to MAIN_CAP people; pilot link closed
+//                closed: no new starts; sessions already in progress can still be submitted
+//   PILOT_CAP  number of pilot participants (default 15). A place is taken by a COMPLETED pilot
+//              session, or held for RESERVE_MIN minutes by someone who has started (past the
+//              screener) but not finished yet; places of people who give up free up after that.
+//   MAIN_CAP   number of main-study participants (default 175, for ~150 valid), counted as
+//              PILOT_CAP. It counts COMPLETED sessions, not VALID ones (validity needs the
+//              exclusion rules): raise it after checking exclusions if fewer than 150 are valid.
+//   RETEST     'open' to accept the delayed retest (retest.html); anything else = closed.
+// Delete test rows (pilot = TRUE) from "sessions" before the pilot: they count as completed.
 
 var COMBOS = [['N', 'XY'], ['N', 'YX'], ['P', 'XY'], ['P', 'YX'], ['C', 'XY'], ['C', 'YX']];
 var CELL_LIMIT = 45000; // a Sheets cell holds 50,000 characters; long JSON is split over columns
 var MAX_BODY = 200000;
+var RESERVE_MIN = 90;
+
+function phase_() { return PropertiesService.getScriptProperties().getProperty('PHASE') || 'pilot'; }
+function cap_(pilot) {
+  var p = PropertiesService.getScriptProperties();
+  return Number(pilot ? p.getProperty('PILOT_CAP') || '15' : p.getProperty('MAIN_CAP') || '175');
+}
+
+// Places taken (pilot or main) = completed sessions + starts in the last RESERVE_MIN minutes
+// that have not been submitted yet.
+function taken_(pilot) {
+  var done = {};
+  var s = sheet_('sessions', ['receivedAt', 'sessionId', 'pilot', 'arm', 'order', 'completionCode', 'retestCode', 'totalMs', 'json']);
+  if (s.getLastRow() > 1) s.getRange(2, 2, s.getLastRow() - 1, 2).getValues().forEach(function (r) { if (r[1] === pilot) done[r[0]] = true; });
+  var n = Object.keys(done).length;
+  var a = allocSheet_();
+  var since = Date.now() - RESERVE_MIN * 60000;
+  if (a.getLastRow() > 1) a.getRange(2, 1, a.getLastRow() - 1, 6).getValues().forEach(function (r) {
+    if (r[1] === pilot && r[5] && !done[r[5]] && new Date(r[0]).getTime() >= since) n++;
+  });
+  return n;
+}
+function allocSheet_() {
+  var a = sheet_('allocations', ['assignedAt', 'pilot', 'slot', 'arm', 'order', 'sessionId']);
+  if (a.getRange(1, 6).getValue() === '') a.getRange(1, 6).setValue('sessionId'); // sheets made before 12/12
+  return a;
+}
+// Is this part open for a NEW participant? -> {open, reason}
+function openFor_(part) {
+  var phase = phase_();
+  if (part === 'retest') return { open: PropertiesService.getScriptProperties().getProperty('RETEST') === 'open', reason: 'closed' };
+  if (part === 'pilot') {
+    if (phase !== 'pilot') return { open: false, reason: 'closed' };
+    return taken_(true) < cap_(true) ? { open: true } : { open: false, reason: 'full' };
+  }
+  if (phase !== 'main') return { open: false, reason: 'closed' };
+  return taken_(false) < cap_(false) ? { open: true } : { open: false, reason: 'full' };
+}
 
 function doGet(e) {
   var p = (e && e.parameter) || {};
+  if (p.action === 'status') {
+    var part = ['pilot', 'main', 'retest'].indexOf(p.part) >= 0 ? p.part : 'main';
+    var st = openFor_(part);
+    return json_({ ok: true, open: st.open, reason: st.reason || null });
+  }
   if (p.action !== 'assign') return json_({ ok: false, error: 'unknown action' });
   var pilot = p.pilot === '1';
+  var sid = /^[a-z0-9]{16}$/.test(String(p.sid)) ? String(p.sid) : '';
   var lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
+    // The same session asking again (e.g. a reload) keeps its place and is not refused.
+    var a = allocSheet_();
+    if (sid && a.getLastRow() > 1) {
+      var hit = a.getRange('F:F').createTextFinder(sid).matchEntireCell(true).findNext();
+      if (hit) {
+        var row = a.getRange(hit.getRow(), 1, 1, 6).getValues()[0];
+        return json_({ ok: true, arm: row[3], order: row[4], slot: row[2] });
+      }
+    }
+    var st = openFor_(pilot ? 'pilot' : 'main');
+    if (!st.open) return json_({ ok: false, error: st.reason });
     var props = PropertiesService.getScriptProperties();
     var qKey = pilot ? 'queue_pilot' : 'queue_main';
     var sKey = pilot ? 'slot_pilot' : 'slot_main';
@@ -29,7 +100,7 @@ function doGet(e) {
     var slot = Number(props.getProperty(sKey) || '0') + 1;
     props.setProperty(qKey, JSON.stringify(queue));
     props.setProperty(sKey, String(slot));
-    sheet_('allocations', ['assignedAt', 'pilot', 'slot', 'arm', 'order']).appendRow([new Date(), pilot, slot, next[0], next[1]]);
+    a.appendRow([new Date(), pilot, slot, next[0], next[1], sid]);
     return json_({ ok: true, arm: next[0], order: next[1], slot: slot });
   } finally {
     lock.releaseLock();
@@ -52,6 +123,10 @@ function doPost(e) {
         return json_({ ok: true });
       }
       if (d.type === 'session') {
+        // While only the pilot is open, a main-study session cannot exist legitimately (its
+        // allocation would have been refused), so it is not stored. Pilot sessions are always
+        // accepted, so someone who started before the cap was reached never loses their work.
+        if (!d.pilot && phase_() === 'pilot') return json_({ ok: false, error: 'closed' });
         if (['N', 'P', 'C'].indexOf(d.arm) < 0 || ['XY', 'YX'].indexOf(d.order) < 0) return json_({ ok: false, error: 'arm' });
         if (!/^AN-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(String(d.completionCode))) return json_({ ok: false, error: 'code' });
         if (!d.data || !d.data.quiz_pre || !d.data.quiz_post || !d.data.gfm) return json_({ ok: false, error: 'incomplete' });
@@ -61,6 +136,7 @@ function doPost(e) {
         return json_({ ok: true });
       }
       if (d.type === 'retest') {
+        if (!openFor_('retest').open) return json_({ ok: false, error: 'closed' });
         if (!/^R-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(String(d.retestCode))) return json_({ ok: false, error: 'code' });
         if (!d.data || !d.data.quiz_retest) return json_({ ok: false, error: 'incomplete' });
         var r = sheet_('retest', ['receivedAt', 'sessionId', 'pilot', 'retestCode', 'completionCode', 'codeKnown', 'totalMs', 'json']);

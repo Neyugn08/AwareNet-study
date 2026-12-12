@@ -73,6 +73,8 @@
   } else {
     S.reloads = (S.reloads || 0) + 1;
   }
+  // Shown "closed" earlier: check again on every visit (the study may have opened since).
+  if (S.step === 'closed') { S.step = 'consent'; S.gateOk = false; }
   const save = () => store(S);
 
   // Time the tab was hidden (exclusion rules use total time; this is reported alongside).
@@ -82,7 +84,7 @@
     else if (hiddenSince) { S.hiddenMs += now() - hiddenSince; hiddenSince = null; save(); }
   });
   window.addEventListener('beforeunload', (e) => {
-    if (!['consent', 'intro', 'done', 'screened_out'].includes(S.step)) { e.preventDefault(); e.returnValue = ''; }
+    if (!['consent', 'intro', 'done', 'screened_out', 'closed'].includes(S.step)) { e.preventDefault(); e.returnValue = ''; }
   });
 
   // ---------- page scaffolding ----------
@@ -156,9 +158,11 @@
       if (!C.endpoint) throw new Error('no endpoint');
       const ctl = new AbortController();
       const timer = setTimeout(() => ctl.abort(), 10000);
-      const res = await fetch(`${C.endpoint}?action=assign&pilot=${S.pilot ? 1 : 0}`, { signal: ctl.signal });
+      const res = await fetch(`${C.endpoint}?action=assign&pilot=${S.pilot ? 1 : 0}&sid=${S.sessionId}`, { signal: ctl.signal });
       clearTimeout(timer);
       const body = await res.json();
+      // Refused on purpose (pilot full / study not open): stop here, no local fallback.
+      if (body.ok === false && (body.error === 'full' || body.error === 'closed')) return { closed: body.error };
       if (!body.ok || !['N', 'P', 'C'].includes(body.arm) || !['XY', 'YX'].includes(body.order)) throw new Error('bad allocation');
       return { arm: body.arm, order: body.order, slot: body.slot, source: 'server' };
     } catch (e) {
@@ -274,6 +278,7 @@
         e.target.disabled = true;
         e.target.textContent = 'Đang chuẩn bị…';
         const alloc = await allocate();
+        if (alloc.closed) { S.closedReason = alloc.closed; go('closed'); return; }
         S.arm = alloc.arm;
         S.order = alloc.order;
         S.d.alloc = alloc;
@@ -680,7 +685,43 @@
   };
 
   // ---------- router ----------
+  // ---------- access lock (apps-script/Code.gs: PHASE, PILOT_CAP, RETEST) ----------
+  // Checked once, on the first screen, so nobody fills in consent and baseline for nothing. The
+  // server enforces the same rule again at allocation and at submission. Dev mode is never locked.
+  const part = MODE === 'retest' ? 'retest' : PILOT ? 'pilot' : 'main';
+  function closedScreen() {
+    const full = S.closedReason === 'full';
+    const title = !full ? 'Khảo sát hiện chưa mở' : PILOT ? 'Đợt thử nghiệm đã đủ người' : 'Khảo sát đã đủ người';
+    const text = !full ? 'Khảo sát này hiện chưa mở hoặc đã kết thúc. Cảm ơn bạn đã quan tâm!'
+      : PILOT ? 'Đợt khảo sát thử nghiệm đã có đủ người tham gia. Cảm ơn bạn đã quan tâm!'
+        : 'Khảo sát đã có đủ người tham gia. Cảm ơn bạn đã quan tâm!';
+    screen(title,
+      h('p', {}, text),
+      C.contact ? h('p', { class: 'muted' }, `Thông tin liên hệ: ${C.contact}`) : null);
+  }
+  async function gate() {
+    screen('Đang tải…', h('p', { class: 'muted' }, 'Vui lòng chờ trong giây lát.'));
+    try {
+      const ctl = new AbortController();
+      const timer = setTimeout(() => ctl.abort(), 15000);
+      const res = await fetch(`${C.endpoint}?action=status&part=${part}`, { signal: ctl.signal });
+      clearTimeout(timer);
+      const body = await res.json();
+      if (!body.ok) throw new Error('status');
+      if (!body.open) { S.closedReason = body.reason || 'closed'; S.step = 'closed'; save(); render(); return; }
+      S.gateOk = true;
+      save();
+      render();
+    } catch (e) {
+      screen('Không kết nối được',
+        h('p', {}, 'Không kết nối được với máy chủ của khảo sát. Vui lòng kiểm tra mạng rồi thử lại.'),
+        h('div', { class: 'actions' }, nextButton('Thử lại', () => gate())));
+    }
+  }
+
   function render() {
+    if (S.step === 'closed') { closedScreen(); return; }
+    if (!DEV && C.endpoint && !S.gateOk && (S.step === 'consent' || S.step === 'intro')) { gate(); return; }
     const table = MODE === 'retest' ? RT : R;
     if (MODE === 'retest' && !table[S.step]) S.step = 'intro';
     (table[S.step] || table.consent || table.intro)();
