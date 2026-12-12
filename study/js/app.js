@@ -183,6 +183,7 @@
     const btn = nextButton('Bắt đầu', () => go('screener'), false);
     const cb = h('input', { type: 'checkbox', onchange: (e) => { agreed = e.target.checked; btn.disabled = !agreed; } });
     screen('Thông tin về nghiên cứu',
+      h('p', {}, h('strong', {}, 'Để nhìn rõ chữ trong ảnh nhất, bạn nên làm khảo sát trên máy tính (laptop). Làm trên điện thoại vẫn ổn nhưng chữ có thể sẽ khó nhìn hơn.')),
       h('p', {}, 'Bạn được mời tham gia một nghiên cứu về cách người trẻ nhìn nhận nội dung quảng cáo và trò chơi trên mạng.'),
       h('h2', {}, 'Bạn sẽ làm gì?'),
       h('ul', {},
@@ -295,7 +296,7 @@
       ? [h('p', {}, `Bạn sẽ xem ảnh chụp ${n} trang web, ứng dụng hoặc quảng cáo. Với mỗi ảnh, hãy cho biết trang đó có đang dùng chiêu trò để khiến người xem chơi hoặc chi tiêu nhiều hơn không.`),
          h('p', {}, T.quizDefinition, ' ', h('strong', {}, T.quizDefinitionBold)),
          h('p', {}, 'Không có câu hỏi mẹo. Một số trang có dùng chiêu trò, một số thì không. Hãy trả lời theo đánh giá của chính bạn.'),
-         h('p', { class: 'muted' }, 'Bấm vào ảnh để phóng to.')]
+         h('p', { class: 'muted' }, 'Kéo 2 ngón tay hoặc bấm vào ảnh để phóng to.')]
       : which === 'post'
       ? [h('p', {}, `Tiếp theo là ${n} ảnh mới, cùng cách trả lời như phần đầu. Lần này bạn sẽ được hỏi thêm nội dung trên mỗi trang hấp dẫn bạn đến mức nào.`), h('p', {}, T.quizDefinition, ' ', h('strong', {}, T.quizDefinitionBold))]
       : [h('p', {}, `Phần thêm: ${n} ảnh nữa, cùng cách trả lời.`), h('p', {}, T.quizDefinition, ' ', h('strong', {}, T.quizDefinitionBold))];
@@ -334,7 +335,7 @@
     screen(null,
       h('p', { class: 'muted' }, `Ảnh ${idx + 1}/${Q.order.length}`),
       img,
-      h('p', { class: 'zoom-hint' }, 'Bấm vào ảnh để phóng to.'),
+      h('p', { class: 'zoom-hint' }, 'Kéo 2 ngón tay hoặc bấm vào ảnh để phóng to.'),
       question(T.quizQ, radios(`y${idx}`, [{ value: true, label: 'Có' }, { value: false, label: 'Không' }], null, (v) => {
         ans.yes = v;
         if (!v) ans.trick = null;
