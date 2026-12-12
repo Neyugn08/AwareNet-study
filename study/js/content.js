@@ -58,7 +58,7 @@ window.STUDY_CONTENT = {
     bonus_wagering: 'Tiền thưởng khi nạp tiền, kèm điều kiện',
     ldw: 'Hiệu ứng chúc mừng sau lượt chơi của bạn',
     past_results: 'Thống kê kết quả các lần trước',
-    coin_packs: 'Gói xu, kim cương bán bằng tiền thật',
+    coin_packs: 'Lời mời nạp tiền mua xu (ví dụ khi hết xu)',
     countdown: 'Đồng hồ đếm ngược, giới hạn thời gian',
     winner_feed: 'Thông báo người khác vừa trúng thưởng',
     streak_vip: 'Thưởng đăng nhập hằng ngày, cấp bậc VIP'
@@ -68,7 +68,8 @@ window.STUDY_CONTENT = {
   // Wording revised 2/12: "đánh lừa hoặc gây áp lực" separates a trick from an honest sale or
   // promotion (which also wants you to spend), so ordinary items are not ambiguous.
   quizQ: 'Trang này có dùng chiêu trò đánh lừa hoặc gây áp lực để khiến người xem chơi hoặc tiêu tiền không?',
-  quizDefinition: '"Chiêu trò" ở đây là cách trình bày khiến người xem hiểu sai hoặc cảm thấy bị thúc ép. Quảng cáo hoặc khuyến mãi thông thường, với nội dung minh bạch, không được xem là chiêu trò.',
+  quizDefinition: '"Chiêu trò" ở đây là cách trình bày khiến người xem hiểu sai hoặc cảm thấy bị thúc ép.',
+  quizDefinitionBold: 'Quảng cáo hoặc khuyến mãi thông thường, với nội dung minh bạch, không được xem là chiêu trò.',
   quizTrickQ: 'Theo bạn, chiêu trò đó là gì?',
   quizAppealQ: 'Nội dung trên trang này hấp dẫn bạn đến mức nào?',
   appealLow: 'Hoàn toàn không hấp dẫn',

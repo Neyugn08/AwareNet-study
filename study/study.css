@@ -95,4 +95,15 @@ body.browsing #app { max-width: none; padding: 0; }
   h1 { font-size: 20px; }
   .scale label { padding: 7px 0; font-size: 14px; }
   .an-panel { font-size: 13.5px; }
+  /* Phones: the badge/panel is docked BELOW the page instead of floating over it, so the page
+     stays fully readable and scrollable without dismissing anything (decided 12/12). Same content
+     as on computers; the dock is capped at 55% of the view and the panel scrolls inside it.
+     (The real extension runs on desktop Chrome only, so there is no phone layout to copy.) */
+  .sim-view { display: flex; flex-direction: column; }
+  .sim-view iframe { position: relative; inset: auto; flex: 1 1 auto; height: auto; min-height: 0; }
+  .an-stack { position: relative; right: auto; bottom: auto; flex: 0 1 auto; max-width: none; max-height: 55%;
+    align-items: stretch; gap: 6px; padding: 6px 8px 8px; background: #f3f4f6; border-top: 1px solid #d1d5db;
+    box-shadow: 0 -2px 8px rgba(0,0,0,.12); }
+  .an-badge, .an-panel { max-width: none; }
+  .an-panel { padding: 10px 12px; }
 }

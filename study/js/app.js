@@ -192,21 +192,21 @@
         h('li', {}, 'Toàn bộ mất khoảng 25 phút. Vui lòng thực hiện khảo sát một mình, làm liền một lượt và chỉ tham gia một lần.')),
       h('p', {}, 'Một số trang và ảnh mô phỏng trang cờ bạc hoặc trò chơi kiểu casino. Tất cả đều là trang giả lập: tên, thương hiệu và địa chỉ web đều là hư cấu, không có đường dẫn nào ra ngoài và bạn không cần nạp tiền hay đăng nhập ở đâu cả.'),
       h('h2', {}, 'Thù lao'),
-      h('p', {}, `Bạn nhận ${C.paymentText} sau khi hoàn thành, nếu bài làm đạt yêu cầu về chất lượng (ví dụ: trả lời nghiêm túc, không làm quá nhanh). Cuối bài bạn sẽ nhận một mã hoàn thành để điền vào một biểu mẫu nhận thù lao riêng.`),
+      h('p', {}, `Bạn sẽ nhận được ${C.paymentText} sau khi hoàn thành nếu bài làm đạt yêu cầu về chất lượng (ví dụ: trả lời nghiêm túc, không làm quá nhanh). Cuối bài bạn sẽ nhận được một mã hoàn thành để điền vào một biểu mẫu nhận thù lao riêng.`),
       h('h2', {}, 'Dữ liệu của bạn'),
       h('ul', {},
         h('li', {}, 'Bài làm không hỏi tên, email hay số điện thoại. Nhà nghiên cứu không ghi lại địa chỉ IP hay thông tin nhận dạng thiết bị của bạn. (Các dịch vụ lưu trữ trang web và dữ liệu là GitHub và Google có thể tự ghi nhận địa chỉ IP theo chính sách riêng của họ.)'),
-        h('li', {}, 'Chỉ khi bạn hoàn thành bài, câu trả lời mới được gửi đi và lưu trên Google Sheets của nhà nghiên cứu. Nếu bạn dừng giữa chừng, không có gì được gửi.'),
-        h('li', {}, `Cuối bài, bạn nhận một mã hoàn thành ngẫu nhiên để nhận thù lao. Sau ngày ${C.withdrawBy}, mã này bị xóa khỏi dữ liệu; từ đó câu trả lời của bạn hoàn toàn ẩn danh và không thể truy ngược đến bạn.`),
-        h('li', {}, 'Kết quả sẽ được dùng cho một bài báo khoa học. Dữ liệu ẩn danh (độ tuổi được gộp theo nhóm, không có câu trả lời tự do) sẽ được công bố công khai trên OSF (osf.io) để người khác kiểm chứng kết quả.'),
+        h('li', {}, 'Chỉ khi bạn hoàn thành bài, câu trả lời mới được gửi đi và lưu trên Google Sheets của nhà nghiên cứu. Nếu bạn dừng giữa chừng thì sẽ không có thông tin gì được gửi.'),
+        h('li', {}, `Sau khi hoàn thành khảo sát, bạn sẽ nhận được một mã hoàn thành ngẫu nhiên dùng để nhận thù lao. Sau ngày ${C.withdrawBy}, mã này bị xóa khỏi dữ liệu; từ đó câu trả lời của bạn hoàn toàn ẩn danh và không thể truy ngược đến bạn.`),
+        h('li', {}, 'Kết quả sẽ được dùng cho một bài báo khoa học. Dữ liệu ẩn danh (độ tuổi được gộp theo nhóm, không có câu trả lời dạng văn bản) sẽ được công bố công khai trên OSF (osf.io) để người khác kiểm chứng kết quả.'),
         h('li', {}, 'Số điện thoại (MoMo/ZaloPay, hoặc số tài khoản ngân hàng nếu cần) để nhận thù lao được thu ở một biểu mẫu riêng, chỉ dùng để trả tiền, không bao giờ được ghép với câu trả lời của bạn, và được xóa trong vòng 30 ngày sau lần thanh toán cuối cùng.')),
       h('h2', {}, 'Quyền của bạn'),
       h('ul', {},
-        h('li', {}, 'Tham gia là hoàn toàn tự nguyện. Trước khi hoàn thành, bạn có thể dừng bất cứ lúc nào, không cần lý do, bằng cách đóng trang này: không có gì được gửi đi.'),
-        h('li', {}, `Sau khi đã gửi bài, nếu muốn rút lại câu trả lời, hãy gửi mã hoàn thành cho nhà nghiên cứu trước ngày ${C.withdrawBy}; câu trả lời của bạn sẽ bị xóa. Sau ngày này, mã đã bị xóa nên không thể tìm ra câu trả lời của bạn để xóa nữa.`),
+        h('li', {}, 'Việc tham gia là hoàn toàn tự nguyện. Trước khi hoàn thành, bạn có thể dừng làm khảo sát bất cứ lúc nào mà không cần nêu lý do bằng cách đóng trang này, và sẽ không có gì được gửi đi.'),
+        h('li', {}, `Sau khi đã hoàn thành khảo sát, nếu bạn muốn rút lại câu trả lời của mình thì hãy gửi mail kèm mã hoàn thành cho nhà nghiên cứu trước ngày ${C.withdrawBy}, và thông tin tương ứng sẽ bị xóa. Sau ngày này, mã hoàn thành của bạn sẽ không còn được lưu nữa, nên sẽ không thể tìm ra câu trả lời của bạn để xóa.`),
         C.retestEnabled ? h('li', {}, 'Cuối bài, bạn có thể chọn nhận lời mời làm thêm một bài ngắn sau 7–10 ngày. Việc này không bắt buộc, và bạn có thể bỏ qua lời mời bất cứ lúc nào.') : null),
       C.contact ? h('p', {}, `Liên hệ nếu có câu hỏi: ${C.contact}`) : null,
-      h('label', { class: 'check' }, cb, h('span', {}, 'Tôi xác nhận đã đọc và hiểu thông tin trên, đồng thời đáp ứng điều kiện về độ tuổi (từ 18 tuổi trở lên) và tự nguyện đồng ý tham gia.')),
+      h('label', { class: 'check' }, cb, h('span', {}, 'Tôi xác nhận đã đọc và hiểu những thông tin ở trên, đồng thời đáp ứng điều kiện về độ tuổi (từ 18 tuổi trở lên) và tự nguyện đồng ý tham gia.')),
       h('div', { class: 'actions' }, btn));
   };
 
@@ -262,7 +262,7 @@
     screen('Thông tin chung',
       question('Giới tính của bạn (không bắt buộc)', radios('gender', T.genders.map((g) => ({ value: g, label: g })), null, (v) => { b.gender = v; })),
       question('Bạn đang học hoặc đã học ngành gì?', radios('field', T.fields.map((f) => ({ value: f, label: f })), null, (v) => { b.field = v; })),
-      question('Bạn có thường chơi game casino xã hội không? (game bài, game quay hũ dùng xu ảo, không đổi ra tiền thật)', radios('sc', freqOpts, null, (v) => { b.socialCasino = v; })),
+      question('Bạn có thường chơi game casino xã hội không? (game bài hoặc game quay hũ/slot online dùng xu ảo, không đổi ra tiền thật được)', radios('sc', freqOpts, null, (v) => { b.socialCasino = v; })),
       question('Bạn có thường thấy quảng cáo cờ bạc, cá cược trên mạng không?', radios('ads', freqOpts, null, (v) => { b.adExposure = v; })),
       question('Câu này dùng để kiểm tra sự chú ý. Hãy chọn "Vài lần một tháng".', radios('ac1', freqOpts, null, (v) => { b.ac1 = v; })),
       err,
@@ -293,12 +293,12 @@
     const n = (T.forms[formOf(which)] || []).length;
     const body = which === 'pre'
       ? [h('p', {}, `Bạn sẽ xem ảnh chụp ${n} trang web, ứng dụng hoặc quảng cáo. Với mỗi ảnh, hãy cho biết trang đó có đang dùng chiêu trò để khiến người xem chơi hoặc chi tiêu nhiều hơn không.`),
-         h('p', {}, T.quizDefinition),
+         h('p', {}, T.quizDefinition, ' ', h('strong', {}, T.quizDefinitionBold)),
          h('p', {}, 'Không có câu hỏi mẹo. Một số trang có dùng chiêu trò, một số thì không. Hãy trả lời theo đánh giá của chính bạn.'),
          h('p', { class: 'muted' }, 'Bấm vào ảnh để phóng to.')]
       : which === 'post'
-      ? [h('p', {}, `Tiếp theo là ${n} ảnh mới, cùng cách trả lời như phần đầu. Lần này bạn sẽ được hỏi thêm nội dung trên mỗi trang hấp dẫn bạn đến mức nào.`), h('p', {}, T.quizDefinition)]
-      : [h('p', {}, `Phần thêm: ${n} ảnh nữa, cùng cách trả lời.`), h('p', {}, T.quizDefinition)];
+      ? [h('p', {}, `Tiếp theo là ${n} ảnh mới, cùng cách trả lời như phần đầu. Lần này bạn sẽ được hỏi thêm nội dung trên mỗi trang hấp dẫn bạn đến mức nào.`), h('p', {}, T.quizDefinition, ' ', h('strong', {}, T.quizDefinitionBold))]
+      : [h('p', {}, `Phần thêm: ${n} ảnh nữa, cùng cách trả lời.`), h('p', {}, T.quizDefinition, ' ', h('strong', {}, T.quizDefinitionBold))];
     screen(which === 'pre' ? 'Phần 1: Đánh giá trang web' : which === 'post' ? 'Phần 3: Đánh giá thêm trang web' : 'Phần thêm', ...body,
       h('div', { class: 'actions' }, nextButton('Bắt đầu', onStart || (() => go(which)))));
   }
@@ -570,7 +570,7 @@
       question('Bạn có trả lời nghiêm túc và cẩn thận trong suốt bài không? Câu trả lời này không ảnh hưởng đến việc bạn nhận thù lao.', radios('honest', [{ value: true, label: 'Có, tôi đã trả lời nghiêm túc' }, { value: false, label: 'Không, tôi trả lời cho xong' }], null, (v) => { a.honest = v; })),
       C.retestEnabled ? question(`Sau 7–10 ngày, bạn có muốn làm thêm một bài ngắn (khoảng 5 phút, thù lao ${C.retestPaymentText}) không? Lời mời sẽ được gửi qua số điện thoại bạn điền ở biểu mẫu nhận thù lao.`,
         radios('retest', [{ value: true, label: 'Có' }, { value: false, label: 'Không' }], null, (v) => { a.retest = v; })) : null,
-      S.pilot ? question('(Bài thử nghiệm) Có chỗ nào khó hiểu, lỗi hiển thị hoặc quá dài không? Hãy ghi lại bất cứ điều gì bạn nhận thấy.', h('textarea', { oninput: (e) => { a.feedback = e.target.value.slice(0, 2000); } })) : null,
+      S.pilot ? question('(Feedback) Có chỗ nào khó hiểu, lỗi hiển thị hoặc quá dài không? Hãy ghi lại bất cứ điều gì bạn nhận thấy.', h('textarea', { oninput: (e) => { a.feedback = e.target.value.slice(0, 2000); } })) : null,
       err,
       h('div', { class: 'actions' }, nextButton('Hoàn thành', () => {
         if (a.honest === null || (C.retestEnabled && a.retest === null)) { err.textContent = 'Vui lòng trả lời các câu hỏi.'; return; }
@@ -638,7 +638,7 @@
       h('p', {}, 'Vui lòng không chia sẻ nội dung nghiên cứu với người khác cho đến hết tháng 12, để không ảnh hưởng đến kết quả.'),
       h('h2', {}, 'Nếu bạn hoặc người thân cần hỗ trợ về cờ bạc'),
       h('ul', {}, T.helpResources.map((r) => h('li', {}, r))),
-      C.contact ? h('p', {}, `Liên hệ nhà nghiên cứu: ${C.contact}`) : null,
+      C.contact ? h('p', {}, `Thông tin liên hệ: ${C.contact}`) : null,
       DEV ? h('details', {}, h('summary', {}, 'DEV: dữ liệu sẽ gửi'), h('pre', { style: 'white-space:pre-wrap;font-size:12px' }, JSON.stringify(sessionPayload(), null, 2))) : null,
       DEV ? h('div', { class: 'actions' }, h('button', { class: 'btn secondary', type: 'button', onclick: () => { clearStore(); location.reload(); } }, 'DEV: làm lại từ đầu')) : null);
   };
