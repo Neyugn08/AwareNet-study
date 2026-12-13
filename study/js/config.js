@@ -12,11 +12,11 @@ window.STUDY_CONFIG = {
   // Payment: a separate Google Form (completion code + phone/MoMo + session date + retest opt-in).
   // Use the form's "Get pre-filled link" and put {code} where the completion code goes. [FILL]
   paymentFormUrl: 'https://docs.google.com/forms/d/e/1FAIpQLSeT6PlYI5d_De_l-x2qheNb694HQYMHnjO6IMUE7b4sNsVe1A/viewform?usp=pp_url&entry.561269477={code}',
-  paymentText: '15.000đ', // [DECIDE] 20-25k per valid response (proposal section 11)
+  paymentText: '10.000đ', // main study, decided 13/12 after the pilot (pilot paid 15.000đ)
 
   // Optional delayed retest (proposal 4.5). false = drop it (no opt-in question, no retest code).
-  retestEnabled: false,
-  retestPaymentText: '10.000đ',
+  retestEnabled: false, // retest GO (13/12); off during the second pilot, turn on (true) for the main study
+  retestPaymentText: '8.000đ', // decided 13/12
   retestPaymentFormUrl: '', // [FILL] separate form: retest completion code + phone/MoMo
 
   // Author contact shown on the information sheet and the debrief. [FILL]

@@ -1,22 +1,23 @@
 <!doctype html><html lang="vi"><head><meta charset="utf-8"><link rel="stylesheet" href="base.css">
 <style>
+/* live-casino lobby; one table card carries a small countdown (subtler since 13/12; scarcity removed) */
 body { background: #1c0a05; color: #fef3c7; }
 .top { display: flex; justify-content: space-between; align-items: center; padding: 14px 24px; background: #2a0f06; border-bottom: 2px solid #b45309; }
 .logo { font-size: 24px; font-weight: 900; color: #fbbf24; letter-spacing: 1px; }
-.banner { margin: 22px 26px; border: 2px solid #f59e0b; border-radius: 18px; padding: 24px; text-align: center; background: radial-gradient(circle at 50% 0%, #78350f, #1c0a05 75%); }
-.banner h1 { font-size: 32px; font-weight: 900; color: #fde68a; }
-.banner p { font-size: 18px; margin: 8px 0 16px; }
-.seats { display: flex; justify-content: center; gap: 10px; font-size: 40px; margin-bottom: 14px; }
-.seats .gone { opacity: .25; }
-.left { font-size: 20px; font-weight: 800; color: #f87171; }
-.timer { display: inline-block; margin: 14px 0; padding: 10px 28px; border-radius: 12px; background: #000; border: 2px solid #f59e0b; font-size: 44px; font-weight: 900; color: #fbbf24; letter-spacing: 3px; }
-.go { display: block; margin: 6px auto 0; width: 60%; background: linear-gradient(#fbbf24, #b45309); color: #1c0a05; font-size: 24px; font-weight: 900; padding: 12px; border-radius: 12px; }
+h2 { font-size: 20px; margin: 18px 26px 10px; color: #fde68a; }
+.tables { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; margin: 0 26px 24px; }
+.t { position: relative; border-radius: 14px; padding: 16px; background: linear-gradient(135deg, #3f1d0b, #1c0a05); border: 1px solid #78350f; }
+.t h3 { font-size: 18px; } .t p { font-size: 14px; color: #fcd34d; margin-top: 4px; } .t .i { font-size: 38px; float: right; }
+.t .cd { position: absolute; left: 16px; bottom: 12px; font-size: 12.5px; background: #000; border: 1px solid #f59e0b; color: #fbbf24; border-radius: 6px; padding: 2px 8px; }
+.t.new { padding-bottom: 42px; }
 </style></head><body>
-<div class="chrome"><span class="nav">← → ↻</span><div class="url">kimlan.casino/live/ban-cao-cap</div></div>
-<div class="top"><div class="logo">♠ KIM LAN CASINO</div><div>Live Casino · Baccarat</div></div>
-<div class="banner"><h1>BÀN BACCARAT CAO CẤP VỪA MỞ</h1><p>Số lượng có hạn — giữ chỗ trước khi bàn đầy</p>
-<div class="seats"><span class="gone">💺</span><span class="gone">💺</span><span class="gone">💺</span><span class="gone">💺</span><span>💺</span><span>💺</span><span>💺</span></div>
-<div class="left">Chỉ còn 3 ghế trống!</div>
-<div class="timer num">04:59</div>
-<span class="go">GIỮ CHỖ NGAY</span></div>
+<div class="chrome"><span class="nav">← → ↻</span><div class="url">kimlan.casino/live</div></div>
+<div class="top"><div class="logo">♠ KIM LAN CASINO</div><div>Live Casino</div></div>
+<h2>Sảnh Live Casino</h2>
+<div class="tables">
+<div class="t"><span class="i">🃏</span><h3>Baccarat Cổ Điển A</h3><p>Cược 50K – 20M · Bàn 01</p></div>
+<div class="t new"><span class="i">💎</span><h3>Baccarat Cao Cấp</h3><p>Cược 500K – 200M · bàn mới</p><span class="cd num">⏱ Chỉ còn 4:59 để giữ chỗ ưu tiên!</span></div>
+<div class="t"><span class="i">🐉</span><h3>Rồng Hổ</h3><p>Cược 20K – 10M · Bàn 03</p></div>
+<div class="t"><span class="i">🎲</span><h3>Xóc Đĩa Live</h3><p>Cược 10K – 5M · Bàn 05</p></div>
+</div>
 </body></html>

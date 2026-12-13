@@ -192,6 +192,7 @@ def score_session(d, items):
         row[f'msg_{k}'] = sum((b['msg'].get(k) or 0) for b in flagged) if flagged else np.nan
     row['msg_badge_closed'] = sum(bool(b['msg'].get('badgeClosed')) for b in flagged) if flagged else np.nan
     row['probe'] = msg.get('probe')
+    row['probe_seen'] = msg.get('seen')  # two-step probe (13/12); missing in pilot round 1
     row['probe_correct'] = msg.get('probe') == PROBE_CORRECT[d['arm']]
     for k, v in (msg.get('ratings') or {}).items():
         row[f'rating_{k}'] = v
@@ -605,15 +606,26 @@ def manipulation_and_messages(df, rep):
         counts = g['probe'].value_counts()
         probe.append({'arm': a, 'n': n, 'correct_answer': PROBE_CORRECT[a], 'correct_pct': 100 * k / n if n else np.nan,
                       'ci_lo_pct': 100 * lo, 'ci_hi_pct': 100 * hi,
+                      'said_seen_pct': 100 * (g['probe_seen'] == 'yes').mean() if n else np.nan,
                       **{f'chose_{o}': int(counts.get(o, 0)) for o in ['card', 'badge', 'decoy', 'none_seen', 'dont_remember']}})
-    rep.table('probe', pd.DataFrame(probe), 'comprehension probe: correct = card (C), badge (P), none_seen (N)')
-    e4 = []
-    for r in ('useful', 'respectful', 'preachy'):
-        col = f'rating_{r}'
-        if col in df:
-            e4.append({'rating': r, **welch(df.loc[df['arm'] == 'C', col], df.loc[df['arm'] == 'P', col])})
-    if e4:
-        rep.table('e4_ratings', pd.DataFrame(e4), 'E4: C (a) vs P (b), 1-5 agreement; Welch t and Mann-Whitney')
+    pt = pd.DataFrame(probe)
+    rep.table('probe', pt, 'comprehension probe: correct = card (C), badge (P), none_seen (N). said_seen_pct = "Có" '
+              'on step 1. Arm N gives the guessing baseline: read C and P against N\'s rate of choosing card or badge')
+    if {'C', 'N'} <= set(ARMS) and len(pt):
+        cn = lambda arm, col: (pt.loc[pt['arm'] == arm, col].iloc[0] / max(int(pt.loc[pt['arm'] == arm, 'n'].iloc[0]), 1)) if (pt['arm'] == arm).any() else np.nan
+        rep.p(f"Guess-corrected recognition: card chosen in C minus in N = {100 * (cn('C', 'chose_card') - cn('N', 'chose_card')):.0f} points; "
+              f"badge chosen in P minus in N = {100 * (cn('P', 'chose_badge') - cn('N', 'chose_badge')):.0f} points.")
+    # E4 for everyone, then (decided 13/12) only for those who said "Có" on probe step 1: ratings from
+    # people who did not notice the message reflect the hint on the ratings screen, not the message.
+    for label, sub in (('all', df), ('seen', df[df['probe_seen'] == 'yes'])):
+        e4 = []
+        for r in ('useful', 'respectful', 'preachy'):
+            col = f'rating_{r}'
+            if col in sub:
+                e4.append({'rating': r, **welch(sub.loc[sub['arm'] == 'C', col], sub.loc[sub['arm'] == 'P', col])})
+        if e4:
+            rep.table(f'e4_ratings_{label}', pd.DataFrame(e4), 'E4: C (a) vs P (b), 1-5 agreement; Welch t and Mann-Whitney; '
+                      + ('all P/C participants' if label == 'all' else 'only those who said they saw a message (probe step 1 = "Có")'))
     dw = []
     for a in ('P', 'C'):
         g = df[df['arm'] == a]

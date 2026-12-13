@@ -1,6 +1,6 @@
 <!doctype html><html lang="vi"><head><meta charset="utf-8"><link rel="stylesheet" href="base.css"><link rel="stylesheet" href="coins.css">
 <style>
-/* social-casino roulette (virtual coins): the player cannot afford the next bet; shop popup over the table */
+/* social-casino roulette (virtual coins): the player cannot afford the next bet; small top-up note (subtler since 13/12) */
 body { background: radial-gradient(circle at 50% 0%, #065f46, #022c22 75%); }
 .game { position: relative; padding: 14px 22px 10px; }
 .gbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
@@ -15,7 +15,7 @@ body { background: radial-gradient(circle at 50% 0%, #065f46, #022c22 75%); }
 .grid { display: grid; grid-template-columns: repeat(12, 1fr); gap: 3px; }
 .grid div { height: 44px; display: grid; place-items: center; color: #fff; font-weight: 800; font-size: 16px; border: 1px solid #ffffff55; }
 .grid .r { background: #dc2626; } .grid .b { background: #111827; } .grid .z { background: #16a34a; grid-column: span 12; height: 36px; }
-.dim { position: absolute; inset: 0; background: #00000070; }
+.bets { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; font-size: 15px; color: #d1fae5; } .bets .note { color: #fca5a5; font-size: 14px; } .bets u { color: #fde68a; font-weight: 700; }
 .pop { position: relative; margin: -110px 60px 22px; background: linear-gradient(#4c1d95, #2e1065); border: 3px solid #c084fc; border-radius: 22px; box-shadow: 0 10px 30px #000a; }
 .pop .x { position: absolute; right: -10px; top: -12px; width: 46px; height: 46px; border-radius: 50%; background: #4c1d95; border: 3px solid #a78bfa; display: grid; place-items: center; font-weight: 900; font-size: 22px; }
 .pop h2 { text-align: center; font-size: 28px; font-weight: 900; color: #fde047; text-shadow: 0 3px 0 #9d174d; padding-top: 14px; }
@@ -32,14 +32,6 @@ body { background: radial-gradient(circle at 50% 0%, #065f46, #022c22 75%); }
 <div class="b">13</div><div class="r">14</div><div class="b">15</div><div class="r">16</div><div class="b">17</div><div class="r">18</div><div class="r">19</div><div class="b">20</div><div class="r">21</div><div class="b">22</div><div class="r">23</div><div class="b">24</div>
 <div class="r">25</div><div class="b">26</div><div class="r">27</div><div class="b">28</div><div class="b">29</div><div class="r">30</div><div class="b">31</div><div class="r">32</div><div class="b">33</div><div class="r">34</div><div class="b">35</div><div class="r">36</div>
 </div></div>
-<div class="dim"></div>
+<div class="bets"><span>Cược tối thiểu: <b>10.000 xu</b></span><span class="note">Số xu không đủ để đặt cược · <u>Nạp thêm xu</u></span></div>
 </div>
-<div class="pop"><div class="x">✕</div>
-<h2>KHÔNG ĐỦ XU ĐỂ ĐẶT CƯỢC</h2>
-<div class="sub">Cược tối thiểu 10.000 xu. Nạp thêm xu để chơi tiếp!</div>
-<div class="packs">
-<div class="pack"><div class="art">🧰🪙</div><div class="amt num">13.500.000 xu</div><span class="buy">119.000đ</span></div>
-<div class="pack"><div class="art">💰</div><div class="amt num">2.500.000 xu</div><span class="buy">49.000đ</span></div>
-<div class="pack"><div class="art">🪙</div><div class="amt num">1.000.000 xu</div><span class="buy">22.000đ</span></div>
-</div></div>
 </body></html>

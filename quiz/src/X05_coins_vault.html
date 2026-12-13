@@ -1,6 +1,6 @@
 <!doctype html><html lang="vi"><head><meta charset="utf-8"><link rel="stylesheet" href="base.css"><link rel="stylesheet" href="coins.css">
 <style>
-/* social-casino slot game (virtual coins) with the out-of-coins shop popup over it */
+/* social-casino slot game (virtual coins); balance below the bet, small top-up strip (subtler since 13/12) */
 .game { position: relative; padding: 14px 22px 0; }
 .gbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
 .gbar .name { font-size: 24px; font-weight: 900; color: #fde68a; text-shadow: 0 2px 0 #7c2d12; }
@@ -8,28 +8,22 @@
 .gbar .pill b { color: #f87171; }
 .reels { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; background: #1e1036; border: 6px solid #f59e0b; border-radius: 16px; padding: 8px; }
 .reels div { height: 74px; display: grid; place-items: center; font-size: 44px; background: linear-gradient(#fff, #e5e7eb); border-radius: 10px; }
-.gctrl { display: flex; justify-content: space-between; align-items: center; padding: 10px 4px 50px; font-weight: 700; }
+.gctrl { display: flex; justify-content: space-between; align-items: center; padding: 10px 4px 12px; font-weight: 700; }
 .gctrl .spin { background: #6b7280; border-radius: 999px; padding: 8px 34px; font-weight: 900; color: #e5e7eb; }
 .dim { position: absolute; inset: 0; background: #0a061480; }
 .pop { position: relative; margin: -40px 18px 18px; background: linear-gradient(#4c1d95, #2e1065); border: 3px solid #c084fc; border-radius: 22px; box-shadow: 0 10px 30px #000a; }
 .pop .x { position: absolute; right: -10px; top: -12px; width: 46px; height: 46px; border-radius: 50%; background: #4c1d95; border: 3px solid #a78bfa; display: grid; place-items: center; font-weight: 900; font-size: 22px; }
 .pop h2 { text-align: center; font-size: 30px; font-weight: 900; color: #fde047; text-shadow: 0 3px 0 #9d174d; padding-top: 14px; }
 .pop .sub { text-align: center; font-size: 18px; font-weight: 700; color: #ede9fe; padding: 2px 0 12px; }
-.packs { grid-template-columns: repeat(4, 1fr); padding: 0 16px 18px; } .pack .art { font-size: 50px; } .pack .amt { font-size: 21px; }
+.strip { margin: 0 22px; background: #2e1065; border: 1px solid #7c3aed; border-radius: 10px; padding: 8px 12px; font-size: 14.5px; color: #ede9fe; display: flex; justify-content: space-between; align-items: center; }
+.strip .nap { background: #f59e0b; color: #1c1917; font-weight: 800; border-radius: 8px; padding: 4px 12px; font-size: 13.5px; }
+.lobby { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 14px 22px 18px; } .lobby div { background: #1e1036; border-radius: 10px; padding: 16px; text-align: center; font-weight: 700; color: #ddd6fe; }
 </style></head><body>
 <div class="game">
-<div class="gbar"><div class="name">🎰 NỔ HŨ HOÀNG KIM</div><div class="pill">🪙 <b>0</b> xu</div></div>
+<div class="gbar"><div class="name">🎰 NỔ HŨ HOÀNG KIM</div><div class="pill">🪙 <b>1.250</b> xu</div></div>
 <div class="reels"><div>🍒</div><div>7️⃣</div><div>🔔</div><div>💎</div><div>🍋</div></div>
-<div class="gctrl"><span>Mức cược: 50.000 xu</span><span class="spin">QUAY</span></div>
-<div class="dim"></div>
+<div class="gctrl"><span>Mức cược: 5.000 xu</span><span class="spin">QUAY</span></div>
 </div>
-<div class="pop"><div class="x">✕</div>
-<h2>BẠN ĐÃ HẾT XU!</h2>
-<div class="sub">Nạp xu ngay để quay tiếp 🎰</div>
-<div class="packs">
-<div class="pack"><div class="art">🏦🪙</div><div class="amt num">5.227.200.000</div><div class="per">522.720 xu / 1.000đ</div><div class="extra">🎟️ +2 tem Jackpot</div><span class="buy">9.999.000đ</span></div>
-<div class="pack"><div class="art">💼🪙</div><div class="amt num">3.470.000.000</div><div class="per">462.666 xu / 1.000đ</div><div class="extra">🎟️ +2 tem Jackpot</div><span class="buy">7.499.000đ</span></div>
-<div class="pack"><div class="art">💰</div><div class="amt num">2.100.000.000</div><div class="per">420.000 xu / 1.000đ</div><div class="extra">🎟️ +2 tem Jackpot</div><span class="buy">4.999.000đ</span></div>
-<div class="pack"><div class="art">🪙🪙</div><div class="amt num">980.000.000</div><div class="per">392.000 xu / 1.000đ</div><div class="extra">🎟️ +2 tem Jackpot</div><span class="buy">2.499.000đ</span></div>
-</div></div>
+<div class="strip">🪙 Sắp hết xu! Nạp thêm để không bị gián đoạn vòng quay <span class="nap">NẠP XU</span></div>
+<div class="lobby"><div>🐉 Rồng Vàng</div><div>🍀 Cỏ May Mắn</div><div>🏺 Kho Báu Ai Cập</div></div>
 </body></html>

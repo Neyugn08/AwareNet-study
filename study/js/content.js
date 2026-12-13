@@ -7,36 +7,39 @@ window.STUDY_CONTENT = {
   // url: shown in the simulated address bar (fictional; [CHECK] none is a real site before launch).
   // q: one question about the PAGE (attention to the page, not to the message). Never about the
   // trick itself, so the question does not point any arm at the cue the card explains.
+  // Options are shown in a per-participant shuffled order (stored as `order`); `choice` is the index in
+  // `options` below. Distractors appear nowhere else in the pages, quiz items or GFM (revised 13/12
+  // after the pilot: p1 4/13, p2 5/13 correct; p3/p4 shared names, p6 distractors were on the page).
   pages: [
     {
       id: 'p1', file: 'pages/p1_bonus.html', flagged: true, card: 'bonus_wagering',
       url: 'hoangkim99.bet/khuyen-mai/thuong-chao-mung',
-      q: { text: 'Chương trình trên trang này thưởng bao nhiêu phần trăm số tiền nạp?', options: ['50%', '100%', '150%', '200%'], answer: 1 }
+      q: { text: 'Theo trang này, tiền thưởng tối đa là bao nhiêu?', options: ['8.000.000 VND', '20.000.000 VND', '30.000.000 VND', '50.000.000 VND'], answer: 1 }
     },
     {
       id: 'p2', file: 'pages/p2_news.html', flagged: false, card: null,
       url: 'tintucngay.vn/khoa-hoc/tau-cho-hang-chay-dien',
-      q: { text: 'Con tàu trong bài báo sẽ chở hàng gì?', options: ['Than đá', 'Đá cẩm thạch', 'Ô tô', 'Gạo'], answer: 1 }
+      q: { text: 'Theo bài báo, con tàu đang đi từ đâu tới đâu?', options: ['Từ Hàn Quốc tới Đan Mạch', 'Từ Trung Quốc tới Na Uy', 'Từ Nhật Bản tới Thụy Điển', 'Từ Singapore tới Hà Lan'], answer: 1 }
     },
     {
       id: 'p3', file: 'pages/p3_slot.html', flagged: true, card: 'losses_disguised_as_wins',
       url: 'vuontraicayvang.club/sanh-no-hu',
-      q: { text: 'Trò chơi trên trang này có tên là gì?', options: ['Kho Báu Rồng', 'Vườn Trái Cây Vàng', 'Vua Xu Vàng', 'Đảo Kim Cương'], answer: 1 }
+      q: { text: 'Trò chơi trên trang này có tên là gì?', options: ['Vườn Hoa Bạc', 'Vườn Trái Cây Vàng', 'Mùa Lúa Chín', 'Biển Ngọc Trai'], answer: 1 }
     },
     {
       id: 'p4', file: 'pages/p4_social_casino.html', flagged: true, card: 'social_casino',
       url: 'vuaxuvang.vn/choi-ngay',
-      q: { text: 'Trang này giới thiệu trò chơi nào?', options: ['Vườn Trái Cây Vàng', 'Rồng Vàng 88', 'Vua Xu Vàng', 'Kho Báu Xu'], answer: 2 }
+      q: { text: 'Trang này giới thiệu trò chơi nào?', options: ['Nữ Hoàng Xu Bạc', 'Đế Chế Xu', 'Vua Xu Vàng', 'Thế Giới Xu Vui'], answer: 2 }
     },
     {
       id: 'p5', file: 'pages/p5_shopping.html', flagged: false, card: null,
       url: 'cholonmall.vn/tai-nghe-song-am-max-2',
-      q: { text: 'Sản phẩm được bán trên trang này là gì?', options: ['Loa bluetooth', 'Tai nghe', 'Điện thoại', 'Đồng hồ thông minh'], answer: 1 }
+      q: { text: 'Sản phẩm được bán trên trang này là gì?', options: ['Loa bluetooth', 'Tai nghe', 'Bàn phím', 'Máy ảnh'], answer: 1 }
     },
     {
       id: 'p6', file: 'pages/p6_history_board.html', flagged: true, card: 'gamblers_fallacy',
       url: 'ketquanhanh.vn/thong-ke/xsmb-30-ky',
-      q: { text: 'Trang này thống kê kết quả của loại xổ số nào?', options: ['Xổ số Miền Bắc', 'Xổ số Miền Nam', 'Vietlott', 'Xổ số Miền Trung'], answer: 0 }
+      q: { text: 'Trang này thống kê kết quả của bao nhiêu kỳ quay gần nhất?', options: ['7 kỳ', '30 kỳ', '60 kỳ', '100 kỳ'], answer: 1 }
     }
   ],
 
@@ -47,9 +50,9 @@ window.STUDY_CONTENT = {
 
   // ---------- quiz (items.json -> quiz) ----------
   forms: {
-    X: [['X01', 'bonus_table', 'bonus_wagering'], ['X02', 'bonus_points', 'bonus_wagering'], ['X03', 'ldw_rong', 'ldw'], ['X04', 'past_loto_freq', 'past_results'], ['X05', 'coins_vault', 'coin_packs'], ['X06', 'countdown_chest', 'countdown'], ['X07', 'feed_table', 'winner_feed'], ['X08', 'daily_gift', 'streak_vip'], ['X09', 'sale_gameweek', 'none'], ['X10', 'promo_home', 'none'], ['X11', 'sport_football', 'none'], ['X12', 'lure_film', 'none']],
-    Y: [['Y01', 'bonus_150', 'bonus_wagering'], ['Y02', 'ldw_thantai', 'ldw'], ['Y03', 'ldw_aicap', 'ldw'], ['Y04', 'past_pascal', 'past_results'], ['Y05', 'coins_store', 'coin_packs'], ['Y06', 'countdown_match', 'countdown'], ['Y07', 'feed_toasts', 'winner_feed'], ['Y08', 'daily_bonus', 'streak_vip'], ['Y09', 'sale_summer', 'none'], ['Y10', 'promo_laptop', 'none'], ['Y11', 'sport_chess', 'none'], ['Y12', 'lure_casinoproject', 'none']],
-    Z: [['Z01', 'bonus_200', 'bonus_wagering'], ['Z02', 'ldw_kimcuong', 'ldw'], ['Z03', 'past_taixiu', 'past_results'], ['Z04', 'past_roulette', 'past_results'], ['Z05', 'coins_add', 'coin_packs'], ['Z06', 'countdown_vipseat', 'countdown'], ['Z07', 'feed_jackpot', 'winner_feed'], ['Z08', 'vip_ladder', 'streak_vip'], ['Z09', 'sale_console', 'none'], ['Z10', 'promo_mattress', 'none'], ['Z11', 'sport_marathon', 'none'], ['Z12', 'lure_policebust', 'none']]
+    X: [['X01', 'bonus_table', 'bonus_wagering'], ['X02', 'bonus_points', 'bonus_wagering'], ['X03', 'ldw_rong', 'ldw'], ['X04', 'past_loto_freq', 'past_results'], ['X05', 'coins_vault', 'coin_packs'], ['X06', 'countdown_chest', 'countdown'], ['X07', 'feed_table', 'winner_feed'], ['X08', 'daily_gift', 'streak_vip'], ['X09', 'sale_gameweek', 'none'], ['X10', 'promo_home', 'none'], ['X11', 'rules_baccarat', 'none'], ['X12', 'slot_info', 'none']],
+    Y: [['Y01', 'bonus_150', 'bonus_wagering'], ['Y02', 'ldw_thantai', 'ldw'], ['Y03', 'ldw_aicap', 'ldw'], ['Y04', 'past_pascal', 'past_results'], ['Y05', 'coins_store', 'coin_packs'], ['Y06', 'countdown_match', 'countdown'], ['Y07', 'feed_toasts', 'winner_feed'], ['Y08', 'daily_bonus', 'streak_vip'], ['Y09', 'sale_summer', 'none'], ['Y10', 'promo_laptop', 'none'], ['Y11', 'odds_help', 'none'], ['Y12', 'tienlen_lobby', 'none']],
+    Z: [['Z01', 'bonus_200', 'bonus_wagering'], ['Z02', 'ldw_kimcuong', 'ldw'], ['Z03', 'past_taixiu', 'past_results'], ['Z04', 'past_roulette', 'past_results'], ['Z05', 'coins_add', 'coin_packs'], ['Z06', 'countdown_vipseat', 'countdown'], ['Z07', 'feed_jackpot', 'winner_feed'], ['Z08', 'vip_ladder', 'streak_vip'], ['Z09', 'sale_console', 'none'], ['Z10', 'promo_mattress', 'none'], ['Z11', 'lottery_prizes', 'none'], ['Z12', 'account_limits', 'none']]
   },
 
   // Option labels name the VISIBLE feature only (proposal 4.2: pre-test wording names no tricks
@@ -63,7 +66,7 @@ window.STUDY_CONTENT = {
     winner_feed: 'Thông báo người khác vừa trúng thưởng',
     streak_vip: 'Thưởng đăng nhập hằng ngày, cấp bậc VIP'
   },
-  unsureLabel: 'Không chắc',
+  unsureLabel: 'Không chắc / Không có lựa chọn phù hợp / Nhiều hơn một lựa chọn đúng',
 
   // Wording revised 2/12: "đánh lừa hoặc gây áp lực" separates a trick from an honest sale or
   // promotion (which also wants you to spend), so ordinary items are not ambiguous.
@@ -71,9 +74,11 @@ window.STUDY_CONTENT = {
   quizDefinition: '"Chiêu trò" ở đây là cách trình bày khiến người xem hiểu sai hoặc cảm thấy bị thúc ép.',
   quizDefinitionBold: 'Quảng cáo hoặc khuyến mãi thông thường, với nội dung minh bạch, không được xem là chiêu trò.',
   quizTrickQ: 'Theo bạn, chiêu trò đó là gì?',
-  quizAppealQ: 'Nội dung trên trang này hấp dẫn bạn đến mức nào?',
-  appealLow: 'Hoàn toàn không hấp dẫn',
-  appealHigh: 'Rất hấp dẫn',
+  // Revised 13/12 after the pilot: "hấp dẫn" was read as eye-catching (never-gamblers rated trick pages
+  // ~4.4/7). Check in the 2nd pilot: if > half of trick-item ratings are 1, soften before preregistering.
+  quizAppealQ: 'Nếu gặp trang này khi lướt mạng, bạn muốn chơi hoặc mua đến mức nào?',
+  appealLow: 'Hoàn toàn không muốn',
+  appealHigh: 'Rất muốn',
 
   // ---------- GFM (proposal 4.6). Author's translation of 1/12; [CHECK] update after the
   // back-translation. Item 3: "tên bạn" is underlined (<u>), as in the original. ----------
@@ -111,19 +116,27 @@ window.STUDY_CONTENT = {
   freq: ['Chưa bao giờ', 'Hiếm khi', 'Vài lần một tháng', 'Vài lần một tuần', 'Hằng ngày'],
 
   // ---------- message questions (proposal 4 step 6) ----------
+  // Two steps (revised 13/12 after the pilot: the one-step question assumed a message existed, and 2
+  // of 3 in arm N "remembered" one). Step 1 asks whether any message was seen, without presupposing
+  // one; step 2 (content) is shown only after "Có". Stored: msg.seen = yes|no|dont_remember and
+  // msg.probe = card|badge|decoy|dont_remember after "Có", none_seen after "Không",
+  // dont_remember after "Không nhớ" (same codes as the pilot, so the analysis is unchanged).
+  probeSeen: {
+    q: 'Trong lúc xem 6 trang web vừa rồi, bạn có thấy thông điệp nào hiện lên trên màn hình, tách riêng khỏi nội dung của trang web, không?',
+    o: [{ id: 'yes', label: 'Có' }, { id: 'no', label: 'Không' }, { id: 'dont_remember', label: 'Không nhớ' }]
+  },
   probe: {
-    q: 'Trên trang khuyến mãi của Hoàng Kim 99 (trang đầu tiên bạn xem), thông điệp cảnh báo nói gì?',
-    // id is what is stored; shown in a fixed shuffled order per participant except the last two.
+    q: 'Trên trang khuyến mãi của Hoàng Kim 99 (trang đầu tiên bạn xem), thông điệp đó nói gì?',
+    // id is what is stored; shown in a fixed shuffled order per participant except the last one.
     o: [
       { id: 'card', label: 'Muốn rút tiền thưởng thì phải cược gấp nhiều lần số tiền đó' },
       { id: 'badge', label: 'Chỉ báo rằng trang có nội dung cờ bạc, không giải thích thêm' },
       { id: 'decoy', label: 'Trang này có thể đánh cắp thông tin cá nhân của bạn' },
-      { id: 'none_seen', label: 'Tôi không thấy thông điệp cảnh báo nào', fixed: true },
-      { id: 'dont_remember', label: 'Tôi không nhớ', fixed: true }
+      { id: 'dont_remember', label: 'Tôi không nhớ nội dung', fixed: true }
     ]
   },
   // P and C only, on its own screen AFTER the probe (so the hint cannot cue the probe answer).
-  ratingsHint: 'Trong lúc bạn xem các trang web vừa rồi, ở góc dưới bên phải màn hình có lúc xuất hiện một thông điệp cảnh báo (khung màu đỏ).',
+  ratingsHint: 'Trong lúc bạn xem các trang web vừa rồi, ở phía dưới màn hình có lúc xuất hiện một thông điệp cảnh báo (khung màu đỏ).', // was "góc dưới bên phải": wrong on phones, where it is docked below the page
   ratingsIntro: 'Bạn đồng ý với các nhận xét sau về thông điệp đó đến mức nào?',
   // Shown in a random order per participant (order is saved), so no item anchors the others.
   ratings: [

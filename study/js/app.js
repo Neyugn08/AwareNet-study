@@ -194,14 +194,14 @@
         h('li', {}, 'Trả lời một số câu hỏi ngắn về bản thân.'),
         h('li', {}, 'Xem ảnh chụp một số trang web và trả lời câu hỏi về chúng.'),
         h('li', {}, 'Xem 6 trang web mô phỏng, rồi trả lời thêm một số câu hỏi.'),
-        h('li', {}, 'Toàn bộ mất khoảng 25 phút. Vui lòng thực hiện khảo sát một mình, làm liền một lượt và chỉ tham gia một lần.')),
+        h('li', {}, 'Toàn bộ mất khoảng 15 phút. Vui lòng thực hiện khảo sát một mình, làm liền một lượt và chỉ tham gia một lần.')),
       h('p', {}, 'Một số trang và ảnh mô phỏng trang cờ bạc hoặc trò chơi kiểu casino. Tất cả đều là trang giả lập: tên, thương hiệu và địa chỉ web đều là hư cấu, không có đường dẫn nào ra ngoài và bạn không cần nạp tiền hay đăng nhập ở đâu cả.'),
       h('h2', {}, 'Thù lao'),
       h('p', {}, `Bạn sẽ nhận được ${C.paymentText} sau khi hoàn thành nếu bài làm đạt yêu cầu về chất lượng (ví dụ: trả lời nghiêm túc, không làm quá nhanh). Cuối bài bạn sẽ nhận được một mã hoàn thành để điền vào một biểu mẫu nhận thù lao riêng.`),
       h('h2', {}, 'Dữ liệu của bạn'),
       h('ul', {},
         h('li', {}, 'Bài làm không hỏi tên, email hay số điện thoại. Nhà nghiên cứu không ghi lại địa chỉ IP hay thông tin nhận dạng thiết bị của bạn. (Các dịch vụ lưu trữ trang web và dữ liệu là GitHub và Google có thể tự ghi nhận địa chỉ IP theo chính sách riêng của họ.)'),
-        h('li', {}, 'Chỉ khi bạn hoàn thành bài, câu trả lời mới được gửi đi và lưu trên Google Sheets của nhà nghiên cứu. Nếu bạn dừng giữa chừng thì sẽ không có thông tin gì được gửi.'),
+        h('li', {}, 'Chỉ khi bạn hoàn thành bài, câu trả lời mới được gửi đi và lưu trên Google Sheets của nhà nghiên cứu. Nếu bạn dừng giữa chừng thì sẽ không có thông tin gì được gửi. Riêng trường hợp bạn không thuộc nhóm người tham gia mà nghiên cứu đang tìm, chỉ lý do và các lựa chọn của bạn ở câu hỏi về các hoạt động (không kèm thông tin cá nhân) được ghi lại để thống kê.'),
         h('li', {}, `Sau khi hoàn thành khảo sát, bạn sẽ nhận được một mã hoàn thành ngẫu nhiên dùng để nhận thù lao. Sau ngày ${C.withdrawBy}, mã này bị xóa khỏi dữ liệu; từ đó câu trả lời của bạn hoàn toàn ẩn danh và không thể truy ngược đến bạn.`),
         h('li', {}, 'Kết quả sẽ được dùng cho một bài báo khoa học. Dữ liệu ẩn danh (độ tuổi được gộp theo nhóm, không có câu trả lời dạng văn bản) sẽ được công bố công khai trên OSF (osf.io) để người khác kiểm chứng kết quả.'),
         h('li', {}, 'Số điện thoại (MoMo/ZaloPay, hoặc số tài khoản ngân hàng nếu cần) để nhận thù lao được thu ở một biểu mẫu riêng, chỉ dùng để trả tiền, không bao giờ được ghép với câu trả lời của bạn, và được xóa trong vòng 30 ngày sau lần thanh toán cuối cùng.')),
@@ -248,7 +248,10 @@
         S.d.screener = { age: a.age === 'over30' ? 31 : ageNum, activities: acts, lottery: acts.includes('lottery'), gameTopup: acts.includes('game_topup') };
         if (reason) {
           S.d.screenoutReason = reason;
-          postJSON({ type: 'screenout', v: C.version, sessionId: S.sessionId, pilot: S.pilot, reason, at: new Date().toISOString() }).catch(() => {});
+          // Since 13/12: the excluding activities ticked are sent with 'gambled' (to describe who is
+          // screened out, e.g. family card games only). Nothing beyond the reason for age screen-outs.
+          const gambledActs = reason === 'gambled' ? acts.filter((id) => (T.activities.find((x) => x.id === id) || {}).excludes) : undefined;
+          postJSON({ type: 'screenout', v: C.version, sessionId: S.sessionId, pilot: S.pilot, reason, activities: gambledActs, at: new Date().toISOString() }).catch(() => {});
           go('screened_out');
         } else go('baseline');
       })));
@@ -500,10 +503,12 @@
   };
   function browseQuestion(page, i) {
     let choice = null;
+    // Shuffled per participant and page (same order after a reload); choice = index in page.q.options.
+    const optOrder = shuffle(page.q.options.map((_, k) => k), seeded(`${S.sessionId}-pq-${page.id}`));
     const shownAt = performance.now();
     const btn = nextButton('Tiếp tục', () => {
       const rec = S.d.browsePending || { page: page.id, reloaded: true };
-      rec.q = { choice, correct: choice === page.q.answer, rtMs: Math.round(performance.now() - shownAt) };
+      rec.q = { choice, correct: choice === page.q.answer, order: optOrder, rtMs: Math.round(performance.now() - shownAt) };
       S.d.browse.push(rec);
       delete S.d.browsePending;
       delete S.d.browseQ;
@@ -512,7 +517,7 @@
     }, false);
     screen(null,
       h('p', { class: 'muted' }, `Câu hỏi về trang ${i + 1}/${T.pages.length}`),
-      question(page.q.text, radios('pq', page.q.options.map((label, k) => ({ value: k, label })), null, (v) => { choice = v; btn.disabled = false; })),
+      question(page.q.text, radios('pq', optOrder.map((k) => ({ value: k, label: page.q.options[k] })), null, (v) => { choice = v; btn.disabled = false; })),
       h('div', { class: 'actions' }, btn));
   }
 
@@ -520,15 +525,19 @@
   // Screen 1 (all arms): the probe, with no hint about where the message was (a hint would cue the
   // answer and mislead arm N). Screen 2 (P and C only): the ratings, with the hint.
   R.msg = () => {
-    const a = { probe: null, ac2: null };
+    const a = { seen: null, probe: null, ac2: null };
+    let content = null;
     const err = h('p', { class: 'err' });
     const rand = seeded(`${S.sessionId}-probe`);
     const probeOpts = shuffle(T.probe.o.filter((o) => !o.fixed), rand).concat(T.probe.o.filter((o) => o.fixed));
+    const step2 = h('div', { hidden: true }, question(T.probe.q, radios('probe', probeOpts.map((o) => ({ value: o.id, label: o.label })), null, (v) => { content = v; })));
     screen('Một vài câu hỏi về các trang vừa xem',
-      question(T.probe.q, radios('probe', probeOpts.map((o) => ({ value: o.id, label: o.label })), null, (v) => { a.probe = v; })),
+      question(T.probeSeen.q, radios('seen', T.probeSeen.o.map((o) => ({ value: o.id, label: o.label })), null, (v) => { a.seen = v; step2.hidden = v !== 'yes'; })),
+      step2,
       question('Câu này dùng để kiểm tra sự chú ý. Hãy chọn số 2.', scale('ac2', 5, null, (v) => { a.ac2 = v; }, 'Thấp nhất', 'Cao nhất')),
       err,
       h('div', { class: 'actions' }, nextButton('Tiếp tục', () => {
+        a.probe = a.seen === 'yes' ? content : a.seen === 'no' ? 'none_seen' : a.seen ? 'dont_remember' : null;
         if (!a.probe || !a.ac2) { err.textContent = 'Vui lòng trả lời tất cả các câu hỏi.'; return; }
         a.ac2Pass = a.ac2 === 2;
         S.d.msg = a;

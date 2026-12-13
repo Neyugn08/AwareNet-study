@@ -154,7 +154,7 @@ def session(arm, order, theta, prm, items, b, g, rng, rnd, start, kind='ok', pil
         'quiz_pre': quiz(order[0], theta, arm, False, prm, items, b, rng, rnd, straight),
         'browse': browse,
         'quiz_post': quiz(order[1], theta, arm, True, prm, items, b, rng, rnd, straight, appeal=True),
-        'msg': {'probe': probe, 'ac2': 2, 'ac2Pass': True, 'ratings': ratings, 'ratingsOrder': ratings_order},
+        'msg': {'seen': {'none_seen': 'no', 'dont_remember': rnd.choice(['yes', 'dont_remember'])}.get(probe, 'yes'), 'probe': probe, 'ac2': 2, 'ac2Pass': True, 'ratings': ratings, 'ratingsOrder': ratings_order},
         'gfm': {'answers': gfm, 'rtMs': int(rng.lognormal(11, 0.3))},
         'final': {'honest': kind != 'dishonest', 'retest': bool(rng.random() < 0.6), 'feedback': ''},
     }

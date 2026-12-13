@@ -120,8 +120,12 @@ function doPost(e) {
     try {
       if (d.type === 'screenout') {
         if (['under18', 'age', 'gambled'].indexOf(d.reason) < 0) return json_({ ok: false, error: 'reason' });
-        var so = sheet_('screenouts', ['receivedAt', 'sessionId', 'pilot', 'reason']);
-        if (!seen_(so, d.sessionId)) so.appendRow([new Date(), d.sessionId, !!d.pilot, d.reason]);
+        var so = sheet_('screenouts', ['receivedAt', 'sessionId', 'pilot', 'reason', 'activities']);
+        if (so.getRange(1, 5).getValue() === '') so.getRange(1, 5).setValue('activities'); // sheets made before 13/12
+        // Gambling activities ticked (reason 'gambled' only), checked against the screener ids.
+        var ACTS = ['bet_online', 'casino', 'sports_bet', 'doi_thuong', 'cards_money'];
+        var acts = d.reason === 'gambled' && Array.isArray(d.activities) ? d.activities.filter(function (x) { return ACTS.indexOf(x) >= 0; }).join(' ') : '';
+        if (!seen_(so, d.sessionId)) so.appendRow([new Date(), d.sessionId, !!d.pilot, d.reason, acts]);
         return json_({ ok: true });
       }
       if (d.type === 'session') {
