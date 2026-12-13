@@ -158,7 +158,7 @@
       if (!C.endpoint) throw new Error('no endpoint');
       const ctl = new AbortController();
       const timer = setTimeout(() => ctl.abort(), 10000);
-      const res = await fetch(`${C.endpoint}?action=assign&pilot=${S.pilot ? 1 : 0}&sid=${S.sessionId}`, { signal: ctl.signal });
+      const res = await fetch(`${C.endpoint}?action=assign&pilot=${S.pilot ? 1 : 0}&session=${S.sessionId}`, { signal: ctl.signal });
       clearTimeout(timer);
       const body = await res.json();
       // Refused on purpose (pilot full / study not open): stop here, no local fallback.

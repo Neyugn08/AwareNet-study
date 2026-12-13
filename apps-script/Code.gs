@@ -3,7 +3,7 @@
 // New deployment -> Web app, Execute as: Me, Who has access: Anyone -> copy the /exec URL into
 // study/js/config.js (endpoint). Re-deploy (Manage deployments -> edit -> New version) after edits.
 //
-// GET  ?action=assign&pilot=0|1&sid=  -> {ok, arm, order, slot}: block randomisation, blocks of 6
+// GET  ?action=assign&pilot=0|1&session=  -> {ok, arm, order, slot}: block randomisation, blocks of 6
 //      (3 arms x 2 form orders, shuffled per block); pilot and main have separate sequences.
 //      Refused with {ok:false, error:'full'|'closed'} when that part of the study is not open.
 // GET  ?action=status&part=pilot|main|retest -> {ok, open, reason}: checked on the first screen.
@@ -76,7 +76,9 @@ function doGet(e) {
   }
   if (p.action !== 'assign') return json_({ ok: false, error: 'unknown action' });
   var pilot = p.pilot === '1';
-  var sid = /^[a-z0-9]{16}$/.test(String(p.sid)) ? String(p.sid) : '';
+  // Named 'session', not 'sid': Google rejects a long 'sid' parameter with HTTP 400 before the
+  // script runs (found 13/12: every pilot allocation fell back to local randomisation).
+  var sid = /^[a-z0-9]{16}$/.test(String(p.session)) ? String(p.session) : '';
   var lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
