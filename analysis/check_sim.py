@@ -102,12 +102,15 @@ def run_reps(prm, reps, n):
     for r in range(reps):
         df, *_ = dataset(1000 + r, prm, n)
         _, t1 = A.primary(df)
-        _, t2 = A.secondary_h2(df)
+        _, t2 = A.secondary(df)
+        _, tfa = A.fa_check(df)
         t1 = t1.set_index('contrast')
         rows.append({'cn': t1.loc['C-N', 'diff'], 'cn_lo': t1.loc['C-N', 'ci_lo'], 'cn_hi': t1.loc['C-N', 'ci_hi'],
                      'cp': t1.loc['C-P', 'diff'], 'cp_lo': t1.loc['C-P', 'ci_lo'], 'cp_hi': t1.loc['C-P', 'ci_hi'],
                      'cn_d': t1.loc['C-N', 'd'], 'cn_holm': t1.loc['C-N', 'p_holm'], 'cp_holm': t1.loc['C-P', 'p_holm'],
-                     'pn_p': t1.loc['P-N', 'p'], 'h2_p': t2['p'].iloc[0], 'h2_diff': t2['diff'].iloc[0]})
+                     'pn_p': t1.loc['P-N', 'p'], 'h2_p': t2['p'].iloc[0], 'h2_diff': t2['diff'].iloc[0],
+                     'h3_p': t2['p'].iloc[1], 'sec_holm_min': t2['p_holm'].min(),
+                     'fa_cn_p': tfa.set_index('contrast').loc['C-N', 'p']})
     import pandas as pd
     return pd.DataFrame(rows)
 
@@ -135,6 +138,10 @@ def main():
     check('null H1 family-wise error', fwer <= 0.05 + mc, f'{fwer:.3f} of {R} null datasets had a Holm p < .05 (limit .05 + {mc:.3f})')
     h2 = (null['h2_p'] < .05).mean()
     check('null H2 false positives', h2 <= 0.05 + mc, f'{h2:.3f} (limit .05 + {mc:.3f})')
+    sec = (null['sec_holm_min'] < .05).mean()
+    check('null secondary family (H2+H3, Holm) error', sec <= 0.05 + mc, f'{sec:.3f} (limit .05 + {mc:.3f})')
+    fa = (null['fa_cn_p'] < .05).mean()
+    check('null false-alarm check (C-N) false positives', fa <= 0.05 + mc, f'{fa:.3f} (limit .05 + {mc:.3f})')
     print(f'       null E1 (P-N, unadjusted) p < .05: {(null["pn_p"] < .05).mean():.3f}; mean C-N estimate {null["cn"].mean():+.4f} (truth 0)')
 
     eff = run_reps(S.EFFECT, R, a.n)

@@ -24,7 +24,7 @@ window.STUDY_CONFIG = {
 
   // Last day a participant can ask for their answers to be deleted (by sending the completion
   // code). The codes are deleted after this date (proposal section 6). [DECIDE] if the stop date moves.
-  withdrawBy: '31/12/2026',
+  withdrawBy: '20/01/2027',  // moved 22/12: after the retest close (7/1) and its payments
 
   // Minimum viewing time per browsing page before "Tiếp tục" unlocks (proposal 4: 25 s, DECIDE
   // after the pilot). Same in every arm.

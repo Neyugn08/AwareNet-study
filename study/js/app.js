@@ -650,7 +650,7 @@
       }),
       h('p', {}, 'Một số chiêu trò khác cũng xuất hiện trong các ảnh:'),
       h('ul', {}, T.transferTricks.map(([name, what]) => h('li', {}, h('b', {}, `${name}: `), what))),
-      h('p', {}, 'Vui lòng không chia sẻ nội dung nghiên cứu với người khác cho đến hết tháng 12, để không ảnh hưởng đến kết quả.'),
+      h('p', {}, 'Vui lòng không chia sẻ nội dung nghiên cứu với người khác cho đến hết ngày 07/01/2027, để không ảnh hưởng đến kết quả.'),
       h('h2', {}, 'Nếu bạn hoặc người thân cần hỗ trợ về cờ bạc'),
       h('ul', {}, T.helpResources.map((r) => h('li', {}, r))),
       C.contact ? h('p', {}, `Thông tin liên hệ: ${C.contact}`) : null,

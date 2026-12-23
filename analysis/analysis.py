@@ -246,14 +246,14 @@ def pooled_sd(df, y, arms):
     return float(np.sqrt(num / den)) if den > 0 else np.nan
 
 
-def ancova(df, y, covs, contrasts, ref):
+def ancova(df, y, covs, contrasts, ref, cov_type='nonrobust'):
     """OLS y ~ arm + covariates; returns (fit, table of contrasts with d and 95% CIs).
 
     d = adjusted difference / pooled within-arm SD of y (raw, unadjusted); its CI is the CI of the
     difference divided by the same SD (the SD is treated as fixed: an approximation)."""
     data = df.dropna(subset=[y] + _cols(covs))
     arm_term = f"C(arm, Treatment('{ref}'))"
-    res = smf.ols(f'{y} ~ {arm_term}' + ''.join(f' + {c}' for c in covs), data=data).fit()
+    res = smf.ols(f'{y} ~ {arm_term}' + ''.join(f' + {c}' for c in covs), data=data).fit(cov_type=cov_type)
     arms = sorted(data['arm'].unique())
     sd = pooled_sd(data, y, arms)
     rows = []
@@ -365,6 +365,54 @@ def secondary_h2(df, ref='N'):
     res, t = ancova(df, 'post_appeal_manip', ['pre_disc', 'C(order)'], [('C', 'N')], ref)
     t['role'] = 'H2 (secondary; predicted C < N, so a negative difference)'
     return res, t
+
+
+def secondary_h3(df, ref='N'):
+    """H3 (added 15/12, before preregistration): post-test hit rate on the 5 TAUGHT-trick items
+    ~ arm + pre-test taught hit rate + order; predicted C > N (a positive difference)."""
+    res, t = ancova(df, 'post_hit_taught', ['pre_hit_taught', 'C(order)'], [('C', 'N')], ref)
+    t['role'] = 'H3 (secondary; predicted C > N, so a positive difference)'
+    return res, t
+
+
+def secondary(df, ref='N'):
+    """Secondary family H2 + H3, Holm-corrected over the two (decided 15/12)."""
+    r2, t2 = secondary_h2(df, ref)
+    r3, t3 = secondary_h3(df, ref)
+    t = pd.concat([t2, t3], ignore_index=True)
+    t['p_holm'] = multipletests(t['p'], method='holm')[1]
+    return (r2, r3), t
+
+
+def fa_check(df, ref='N'):
+    """Planned check (4.2): post-test false-alarm rate ~ arm + pre-test FA + order; C-N and C-P,
+    two-sided, no correction (interpretive, not a hypothesis)."""
+    res, t = ancova(df, 'post_fa', ['pre_fa', 'C(order)'], [('C', 'N'), ('C', 'P')], ref)
+    t['role'] = 'planned check (two-sided, uncorrected)'
+    return res, t
+
+
+def interpret(h1, sec, fa):
+    """Pre-registered reading of C vs N (decided 15/12). 'up'/'down' = p < .05 in that direction
+    (Holm p for H1 and H3, plain p for false alarms); 'flat' otherwise."""
+    def direction(t, contrast, pcol, role=None):
+        r = t[(t['contrast'] == contrast) & (t['role'].str.startswith(role) if role else True)]
+        if r.empty or not np.isfinite(r[pcol].iloc[0]):
+            return 'n/a'
+        return ('up' if r['diff'].iloc[0] > 0 else 'down') if r[pcol].iloc[0] < .05 else 'flat'
+    d1 = direction(h1, 'C-N', 'p_holm')
+    d3 = direction(sec, 'C-N', 'p_holm', 'H3')
+    dfa = direction(fa, 'C-N', 'p')
+    rules = {('up', 'up', 'flat'): 'the card improves telling tricks from honest pages',
+             ('up', 'flat', 'flat'): 'the card improves discernment (not specifically on taught tricks)',
+             ('flat', 'up', 'up'): 'the card raises suspicion of everything, not discrimination',
+             ('flat', 'up', 'flat'): 'the card helps on taught tricks, but the net gain in discernment is too small to detect at this sample size',
+             ('flat', 'flat', 'flat'): 'no detectable effect of the card',
+             ('flat', 'flat', 'up'): 'the card raises suspicion of honest pages without better trick detection',
+             ('down', 'flat', 'up'): 'the card lowers discernment by raising suspicion of honest pages',
+             ('down', 'up', 'up'): 'the card raises suspicion more than it improves detection'}
+    reading = rules.get((d1, d3, dfa), 'pattern not covered by the pre-registered table: describe it, do not interpret it as support')
+    return {'H1 discernment C-N': d1, 'H3 taught hits C-N': d3, 'false alarms C-N': dfa, 'reading': reading}
 
 
 def blinded_pairs(arms):
@@ -523,15 +571,45 @@ def analyse_main(df_all, long_all, rep, retest_payloads, items, unblind, dups):
     rep.table('h1_robustness', rob)
 
     # --- H2 -------------------------------------------------------------------------------------
-    rep.h('5. H2 (secondary): appeal of manipulative offers on the post-test')
+    rep.h('5. H2 and H3 (secondary): appeal of manipulative offers; hits on taught tricks')
     rep.p('Model: mean appeal (1-7) of the 8 manipulative post-test items ~ arm + pre_disc + order. '
           'No pre-test appeal exists (appeal is asked on the post-test only), so pre_disc is the covariate.')
     if unblind:
         res2, t2 = secondary_h2(df, ref)
     else:
         res2, t2 = ancova(df, 'post_appeal_manip', ['pre_disc', 'C(order)'], blinded_pairs(arms), ref)
-    rep.table('h2_appeal', t2)
+    if unblind:
+        (res2, res3), tsec = secondary(df, ref)
+        rep.table('h2_h3_secondary', tsec, 'Secondary family (H2 appeal, H3 taught-trick hits), Holm over the two')
+    else:
+        rep.table('h2_appeal', t2)
+        res3, t3 = ancova(df, 'post_hit_taught', ['pre_hit_taught', 'C(order)'], blinded_pairs(arms), ref)
+        rep.h('5b. H3 (secondary): hit rate on the taught-trick items')
+        rep.table('h3_taught_hits', t3)
     checks.append(assumption_checks(df, 'post_appeal_manip', ['pre_disc', 'C(order)'], ref, res2))
+    # H2 robustness (decided 22/12: ratings pile up at 1, mostly in C, so spread differs by arm)
+    h2c = [('C', 'N')] if unblind else blinded_pairs(arms)
+    _, ta = ancova(df, 'post_appeal_manip', ['pre_disc', 'C(order)'], h2c, ref, cov_type='HC3')
+    ta.insert(0, 'check', 'HC3 robust standard errors (unequal spread)')
+    rk2 = df.assign(r_app=df['post_appeal_manip'].rank(), r_pre=df['pre_disc'].rank())
+    _, tb = ancova(rk2, 'r_app', ['r_pre', 'C(order)'], h2c, ref)
+    tb.insert(0, 'check', 'rank-based ANCOVA (diff in rank units)')
+    rep.table('h2_robustness', pd.concat([ta, tb], ignore_index=True), 'H2 robustness; report alongside, does not replace the planned test')
+    app = df.groupby('arm')['post_appeal_manip'].agg(share_at_1=lambda s: (s <= 1).mean(), mean='mean', sd='std').round(2).reset_index()
+    rep.table('h2_distribution', app, 'person-mean appeal by arm: share at the floor (all 8 items rated 1), mean, SD')
+    checks.append(assumption_checks(df, 'post_hit_taught', ['pre_hit_taught', 'C(order)'], ref, res3))
+
+    rep.h('5c. Planned check: false alarms by arm (two-sided, uncorrected)')
+    rep.p('Model: post-test false-alarm rate ~ arm + pre-test false-alarm rate + order. Tests whether '
+          'the card makes people call honest pages tricks ("suspicious of everything").')
+    if unblind:
+        _, tfa = fa_check(df, ref)
+    else:
+        _, tfa = ancova(df, 'post_fa', ['pre_fa', 'C(order)'], blinded_pairs(arms), ref)
+    rep.table('fa_check', tfa)
+    if unblind:
+        rep.h('5d. Pre-registered reading of the C vs N results')
+        rep.table('interpretation', pd.DataFrame([interpret(t1, tsec, tfa)]))
 
     rep.h('6. Assumption checks')
     rep.p('shapiro_p: normality of residuals; levene_p: equal residual variance across arms; '
@@ -556,13 +634,12 @@ def analyse_main(df_all, long_all, rep, retest_payloads, items, unblind, dups):
               'each: post score ~ arm + same score on the pre-test + order. E3 sets: coin packs = social casino; bonus, LDW, winner feed = real money')
 
     # E7 GFM
-    gfm_tabs = []
-    for label, y in (('GFM total (0-10)', 'gfm_total'), ('GFM TAUGHT (items 1,2,4,10)', 'gfm_taught'),
-                     ('GFM UNTAUGHT (items 3,5-9)', 'gfm_untaught')):
-        _, t = ancova(df, y, ['pre_disc'], [('C', 'N'), ('C', 'P')] if unblind else blinded_pairs(arms), ref)
-        t.insert(0, 'analysis', label)
-        gfm_tabs.append(t)
-    rep.table('e7_gfm', pd.concat(gfm_tabs, ignore_index=True), 'E7: score ~ arm + pre_disc')
+    _, t = ancova(df, 'gfm_total', ['pre_disc'], [('C', 'N'), ('C', 'P')] if unblind else blinded_pairs(arms), ref)
+    t.insert(0, 'analysis', 'GFM total (0-10)')
+    rep.table('e7_gfm', t, 'E7: score ~ arm + pre_disc (total score only)')
+    # Subscores DESCRIPTIVE only (decided 22/12: 4-item TAUGHT omega .25-.34 in pilot 2): no tests.
+    rep.table('e7_gfm_subscores', df.groupby('arm').agg(taught_mean=('gfm_taught', 'mean'), taught_sd=('gfm_taught', 'std'), untaught_mean=('gfm_untaught', 'mean'), untaught_sd=('gfm_untaught', 'std'), n=('gfm_total', 'count')).round(2).reset_index(),
+              'E7 subscores by arm, descriptive only (TAUGHT items 1,2,4,10 of 4; UNTAUGHT items 3,5-9 of 5); no tests')
     G = df[[f'gfm{n}' for n in range(1, 11)]].to_numpy()
     rel = [{'scale': name, 'k': len(idx), 'kr20': kr20(G[:, [i - 1 for i in idx]]), 'omega': omega_total(G[:, [i - 1 for i in idx]])}
            for name, idx in (('GFM total', range(1, 11)), ('TAUGHT', GFM_TAUGHT), ('UNTAUGHT', GFM_UNTAUGHT))]
@@ -642,8 +719,12 @@ def quiz_reliability(long):
     for (test, form), g in long.groupby(['test', 'form']):
         wide = g.pivot_table(index='sessionId', columns='item', values='correct', aggfunc='first').astype(float)
         hits = g[g['type'] != 'ordinary'].groupby('item')['yes'].mean()
+        # Since 15/12: KR-20 also for the two parts separately. Over all 12 "correct" scores it turns
+        # negative when people differ in yes-bias (right on trick items, wrong on ordinary ones).
+        yw = lambda sub: sub.pivot_table(index='sessionId', columns='item', values='yes', aggfunc='first').astype(float).to_numpy()
         out.append({'test': test, 'form': form, 'n': len(wide), 'kr20_correct12': kr20(wide.to_numpy()),
                     'omega_correct12': omega_total(wide.to_numpy()),
+                    'kr20_hits8': kr20(yw(g[g['type'] != 'ordinary'])), 'kr20_fa4': kr20(yw(g[g['type'] == 'ordinary'])),
                     'mean_hit': g[g['type'] != 'ordinary']['yes'].mean(), 'mean_fa': g[g['type'] == 'ordinary']['yes'].mean(),
                     'items_hit_over_85pct': ', '.join(hits[hits > 0.85].index)})
     return pd.DataFrame(out)
@@ -693,14 +774,27 @@ def retest(df, payloads, items, rep, ref, unblind, arms):
 
 def analyse_pilot(df_all, long_all, rep):
     df = df_all[df_all['pilot']].copy()
+    df, _ = flag_exclusions(df)
     rep.h('PILOT CHECKS')
     rep.p(f'Pilot sessions: {len(df)} (arms: {df["arm"].value_counts().to_dict()}). Pilot data never enter the main analysis.')
     rep.h('Form difficulty and reliability')
     lp = long_all[long_all['sessionId'].isin(df['sessionId'])]
     rep.table('pilot_forms', quiz_reliability(lp.assign(test='all')),
-              'per form, pre/post/Z answers pooled. Proposal 4.2: replace items if alpha < .6 or mean hit rate > 85%. '
+              'per form, pre/post/Z answers pooled. Proposal 4.2: replace items if mean hit rate > 85% (ceiling); reliability rule in pilot_reliability_rule. '
               'Pilot Z is taken after the messages, so compare forms with care')
     rep.table('pilot_forms_by_test', quiz_reliability(lp), 'the same split by test (very small n per cell)')
+    # Reliability rule (proposal 4.2, changed 15/12 before preregistration): discernment on the
+    # post-test vs form Z (both after the messages, different items) must correlate >= .6.
+    rr = []
+    for label, sub in (('all', df), ('valid (exclusion rules applied)', df[~df['excluded']])):
+        ok = sub[['post_disc', 'pilotz_disc', 'pre_disc']].dropna()
+        r_pz = ok['post_disc'].corr(ok['pilotz_disc']) if len(ok) > 2 else np.nan
+        rr.append({'sessions': label, 'n': len(ok), 'r_post_vs_Z': r_pz,
+                   'r_pre_vs_post': ok['pre_disc'].corr(ok['post_disc']) if len(ok) > 2 else np.nan,
+                   'rule_r_ge_.6': 'PASS' if r_pz >= .6 else 'FAIL'})
+    rep.table('pilot_reliability_rule', pd.DataFrame(rr),
+              'reliability rule (4.2): discernment correlation post-test vs form Z >= .6; KR-20 per part in pilot_forms')
+    rep.p(f'Pilot sessions failing the exclusion rules: {int(df["excluded"].sum())} of {len(df)}.')
     # Same people took two (main) or three (pilot) forms: paired comparison of discernment by form.
     lg = long_all[long_all['sessionId'].isin(df['sessionId'])]
     per = lg.groupby(['sessionId', 'form']).apply(
