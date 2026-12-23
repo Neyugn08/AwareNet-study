@@ -123,7 +123,7 @@ window.STUDY_CONTENT = {
   // msg.probe = card|badge|decoy|dont_remember after "Có", none_seen after "Không",
   // dont_remember after "Không nhớ" (same codes as the pilot, so the analysis is unchanged).
   probeSeen: {
-    q: 'Trong lúc xem 6 trang web vừa rồi, bạn có thấy thông điệp nào hiện lên trên màn hình, tách riêng khỏi nội dung của trang web, không?',
+    q: 'Trong lúc xem 6 trang web vừa rồi, bạn có thấy thông điệp nào hiện lên trên màn hình và tách riêng khỏi nội dung của trang web không?',
     o: [{ id: 'yes', label: 'Có' }, { id: 'no', label: 'Không' }, { id: 'dont_remember', label: 'Không nhớ' }]
   },
   probe: {
