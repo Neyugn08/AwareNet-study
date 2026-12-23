@@ -204,7 +204,8 @@
         h('li', {}, 'Chỉ khi bạn hoàn thành bài, câu trả lời mới được gửi đi và lưu trên Google Sheets của nhà nghiên cứu. Nếu bạn dừng giữa chừng thì sẽ không có thông tin gì được gửi. Riêng trường hợp bạn không thuộc nhóm người tham gia mà nghiên cứu đang tìm, chỉ lý do và các lựa chọn của bạn ở câu hỏi về các hoạt động (không kèm thông tin cá nhân) được ghi lại để thống kê.'),
         h('li', {}, `Sau khi hoàn thành khảo sát, bạn sẽ nhận được một mã hoàn thành ngẫu nhiên dùng để nhận thù lao. Sau ngày ${C.withdrawBy}, mã này bị xóa khỏi dữ liệu; từ đó câu trả lời của bạn hoàn toàn ẩn danh và không thể truy ngược đến bạn.`),
         h('li', {}, 'Kết quả sẽ được dùng cho một bài báo khoa học. Dữ liệu ẩn danh (độ tuổi được gộp theo nhóm, không có câu trả lời dạng văn bản) sẽ được công bố công khai trên OSF (osf.io) để người khác kiểm chứng kết quả.'),
-        h('li', {}, 'Số điện thoại (MoMo/ZaloPay, hoặc số tài khoản ngân hàng nếu cần) để nhận thù lao được thu ở một biểu mẫu riêng, chỉ dùng để trả tiền, không bao giờ được ghép với câu trả lời của bạn, và được xóa trong vòng 30 ngày sau lần thanh toán cuối cùng.')),
+        h('li', {}, 'Số điện thoại (MoMo/ZaloPay, hoặc số tài khoản ngân hàng nếu cần) để nhận thù lao được thu ở một biểu mẫu riêng, chỉ dùng để trả tiền, không bao giờ được ghép với câu trả lời của bạn, và được xóa trong vòng 30 ngày sau lần thanh toán cuối cùng.'),
+        C.retestEnabled ? h('li', {}, 'Nếu bạn đồng ý nhận lời mời làm thêm một bài ngắn, biểu mẫu đó sẽ hỏi thêm email của bạn. Email chỉ dùng để gửi lời mời một lần, không được ghép với câu trả lời của bạn, và được xóa cùng lúc với số điện thoại.') : null),
       h('h2', {}, 'Quyền của bạn'),
       h('ul', {},
         h('li', {}, 'Việc tham gia là hoàn toàn tự nguyện. Trước khi hoàn thành, bạn có thể dừng làm khảo sát bất cứ lúc nào mà không cần nêu lý do bằng cách đóng trang này, và sẽ không có gì được gửi đi.'),
@@ -423,7 +424,8 @@
       } catch (e) { /* cross-origin in some local setups: scroll depth not recorded */ }
     });
 
-    // --- the AwareNet badge stack (P: badge only; C: badge + "why" strip + panel with one card) ---
+    // --- the AwareNet badge stack (P and C: badge + the same "how might this page be manipulating
+    // you?" strip, so C - P differs only by the explanation; C: strip opens the panel with one card) ---
     let stack = null;
     function renderStack() {
       if (stack) stack.remove();
@@ -441,6 +443,9 @@
           renderStack();
         });
         badge.appendChild(why);
+      } else {
+        // P: same words and look, but plain text (nothing to open), decided 23/12.
+        badge.appendChild(h('div', { class: 'an-why static' }, h('span', { class: 'mark', 'aria-hidden': 'true' }, '?'), h('span', { class: 'lbl' }, T.badgeWhy)));
       }
       const x = h('button', { type: 'button', class: 'an-x', 'aria-label': 'Dismiss' }, '×');
       x.addEventListener('click', () => { tick(); m.badgeClosed = true; endHover(); renderStack(); });
@@ -583,7 +588,7 @@
     const err = h('p', { class: 'err' });
     screen('Câu hỏi cuối',
       question('Bạn có trả lời nghiêm túc và cẩn thận trong suốt bài không? Câu trả lời này không ảnh hưởng đến việc bạn nhận thù lao.', radios('honest', [{ value: true, label: 'Có, tôi đã trả lời nghiêm túc' }, { value: false, label: 'Không, tôi trả lời cho xong' }], null, (v) => { a.honest = v; })),
-      C.retestEnabled ? question(`Sau 7–10 ngày, bạn có muốn làm thêm một bài ngắn (khoảng 5 phút, thù lao ${C.retestPaymentText}) không? Lời mời sẽ được gửi qua số điện thoại bạn điền ở biểu mẫu nhận thù lao.`,
+      C.retestEnabled ? question(`Sau 7–10 ngày, bạn có muốn làm thêm một bài ngắn (khoảng 5 phút, thù lao ${C.retestPaymentText}) không? Nếu chọn Có, bạn điền thêm email ở biểu mẫu nhận thù lao để nhận lời mời.`,
         radios('retest', [{ value: true, label: 'Có' }, { value: false, label: 'Không' }], null, (v) => { a.retest = v; })) : null,
       S.pilot ? question('(Feedback) Có chỗ nào khó hiểu, lỗi hiển thị hoặc quá dài không? Hãy ghi lại bất cứ điều gì bạn nhận thấy.', h('textarea', { oninput: (e) => { a.feedback = e.target.value.slice(0, 2000); } })) : null,
       err,
@@ -636,9 +641,9 @@
       S.retestCode ? h('div', {},
         h('h2', {}, 'Mã cho bài làm sau 7–10 ngày'),
         h('p', {}, h('span', { class: 'code' }, S.retestCode)),
-        h('p', {}, 'Hãy chụp màn hình hoặc lưu mã này. Khi nhận lời mời, bạn sẽ cần nhập mã này. Đừng điền mã này vào biểu mẫu nhận thù lao: nhờ vậy, câu trả lời của bạn không bao giờ gắn với số điện thoại của bạn. Trong biểu mẫu, chỉ cần đánh dấu rằng bạn muốn nhận lời mời.')) : null,
+        h('p', {}, 'Hãy chụp màn hình hoặc lưu mã này. Khi nhận lời mời, bạn sẽ cần nhập mã này. Đừng điền mã này vào biểu mẫu nhận thù lao: nhờ vậy, câu trả lời của bạn không bao giờ gắn với số điện thoại hay email của bạn. Trong biểu mẫu, chỉ cần chọn rằng bạn muốn nhận lời mời và điền email.')) : null,
       h('h2', {}, 'Nghiên cứu này tìm hiểu điều gì?'),
-      h('p', {}, 'Nghiên cứu so sánh ba cách cảnh báo khi người dùng gặp nội dung cờ bạc trên mạng: (1) không cảnh báo gì; (2) chỉ hiện một nhãn cảnh báo màu đỏ "Phát hiện nội dung cờ bạc"; (3) hiện nhãn đó kèm một thẻ giải thích chiêu trò mà trang đang dùng. Mỗi người tham gia được chia ngẫu nhiên vào một trong ba nhóm, nên có thể bạn đã thấy nhãn, thấy cả nhãn và thẻ giải thích, hoặc không thấy gì. Chúng tôi muốn biết thẻ giải thích có giúp người trẻ phân biệt nội dung thao túng với nội dung bình thường tốt hơn không.'),
+      h('p', {}, 'Nghiên cứu so sánh ba cách cảnh báo khi người dùng gặp nội dung cờ bạc trên mạng: (1) không cảnh báo gì; (2) chỉ hiện một nhãn cảnh báo màu đỏ "Phát hiện nội dung cờ bạc" kèm câu "Trang này có thể đang thao túng bạn thế nào?", không giải thích gì thêm; (3) hiện nhãn đó kèm một thẻ giải thích chiêu trò mà trang đang dùng. Mỗi người tham gia được chia ngẫu nhiên vào một trong ba nhóm, nên có thể bạn đã thấy nhãn, thấy cả nhãn và thẻ giải thích, hoặc không thấy gì. Chúng tôi muốn biết thẻ giải thích có giúp người trẻ phân biệt nội dung thao túng với nội dung bình thường tốt hơn không.'),
       h('p', {}, 'Tất cả trang và ảnh bạn vừa xem đều là trang mô phỏng, với tên và thương hiệu hư cấu.'),
       h('p', {}, h('b', {}, 'Nghiên cứu này không khuyến khích cờ bạc dưới bất kỳ hình thức nào. '), 'Nhận ra chiêu trò không làm cho cờ bạc trở nên an toàn: về lâu dài nhà cái luôn có lợi thế, nên cách duy nhất chắc chắn không thua là không chơi.'),
       h('p', {}, 'Dưới đây là bốn thẻ giải thích dùng trong nghiên cứu:'),

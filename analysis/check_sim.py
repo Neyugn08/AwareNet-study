@@ -14,11 +14,20 @@ Usage: analysis/.venv/bin/python analysis/check_sim.py [--reps 300]
 """
 import argparse
 import json
+import os
 import sys
 import tempfile
+import warnings
+from multiprocessing import Pool
 from pathlib import Path
 
+for _v in ('OPENBLAS_NUM_THREADS', 'OMP_NUM_THREADS'):  # one thread per worker; set before numpy loads
+    os.environ.setdefault(_v, '1')
+
 import numpy as np
+import pandas as pd
+import statsmodels.api as sm
+from statsmodels.regression.mixed_linear_model import VCSpec
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import analysis as A  # noqa: E402
@@ -27,6 +36,7 @@ import simulate as S  # noqa: E402
 
 ITEMS = A.load_items()
 RESULTS = []
+WORKERS = max(1, min(20, (os.cpu_count() or 2) - 2))
 
 
 def check(name, ok, detail):
@@ -37,10 +47,10 @@ def check(name, ok, detail):
 def dataset(seed, prm, n=50, contam=S.CONTAM):
     sessions, retests, truth = S.simulate(n, prm, seed, contam, retest=False)
     payloads, dups = A.dedupe(sessions)
-    df, _ = A.build(payloads, ITEMS)
+    df, long = A.build(payloads, ITEMS)
     df = df[~df['pilot']]
     df_x, _ = A.flag_exclusions(df)
-    return df_x[~df_x['excluded']], df_x, truth, dups
+    return df_x[~df_x['excluded']], df_x, truth, dups, long
 
 
 def check_parsing():
@@ -79,7 +89,7 @@ def check_anonymise():
 
 
 def check_exclusions():
-    _, df_x, truth, dups = dataset(11, S.NULL)
+    _, df_x, truth, dups, _ = dataset(11, S.NULL)
     kinds = df_x['sessionId'].map(truth['kinds'])
     expected = {'attention': 'x_attention', 'speed': 'x_speed', 'straightline': 'x_straightline',
                 'dishonest': 'x_honesty', 'ineligible': 'x_ineligible'}
@@ -97,22 +107,59 @@ def check_exclusions():
     check('exclusions', not problems, '; '.join(problems) or f'planted {counts}, duplicates {dups}: all caught, no clean row excluded')
 
 
+def one_rep(args):
+    prm, seed, n = args
+    df, *_, long = dataset(seed, prm, n)
+    _, t1 = A.primary(df)
+    _, t2 = A.secondary(df)
+    _, tfa = A.fa_check(df)
+    con = [('C', 'N'), ('C', 'P')]
+    tm, td = A.mixed_model(df, long, con), A.dprime_coanalysis(df, con)
+    tt = A.taught_vs_transfer(df, [('C', 'N')])
+    t1 = t1.set_index('contrast')
+    return {'cn': t1.loc['C-N', 'diff'], 'cn_lo': t1.loc['C-N', 'ci_lo'], 'cn_hi': t1.loc['C-N', 'ci_hi'],
+            'cp': t1.loc['C-P', 'diff'], 'cp_lo': t1.loc['C-P', 'ci_lo'], 'cp_hi': t1.loc['C-P', 'ci_hi'],
+            'cn_d': t1.loc['C-N', 'd'], 'cn_holm': t1.loc['C-N', 'p_holm'], 'cp_holm': t1.loc['C-P', 'p_holm'],
+            'pn_p': t1.loc['P-N', 'p'], 'h2_p': t2['p'].iloc[0], 'h2_diff': t2['diff'].iloc[0],
+            'h3_p': t2['p'].iloc[1], 'sec_holm_min': t2['p_holm'].min(),
+            'fa_cn_p': tfa.set_index('contrast').loc['C-N', 'p'], 'dp_holm_min': td['p_holm'].min(), 'tt_p': tt['p'].iloc[0],
+            'mix_cn': tm['diff'].iloc[0], 'mix_cn_holm': tm['p_holm'].iloc[0], 'mix_holm_min': tm['p_holm'].min(), 'mix_ok': tm['converged'].all()}
+
+
 def run_reps(prm, reps, n):
-    rows = []
-    for r in range(reps):
-        df, *_ = dataset(1000 + r, prm, n)
-        _, t1 = A.primary(df)
-        _, t2 = A.secondary(df)
-        _, tfa = A.fa_check(df)
-        t1 = t1.set_index('contrast')
-        rows.append({'cn': t1.loc['C-N', 'diff'], 'cn_lo': t1.loc['C-N', 'ci_lo'], 'cn_hi': t1.loc['C-N', 'ci_hi'],
-                     'cp': t1.loc['C-P', 'diff'], 'cp_lo': t1.loc['C-P', 'ci_lo'], 'cp_hi': t1.loc['C-P', 'ci_hi'],
-                     'cn_d': t1.loc['C-N', 'd'], 'cn_holm': t1.loc['C-N', 'p_holm'], 'cp_holm': t1.loc['C-P', 'p_holm'],
-                     'pn_p': t1.loc['P-N', 'p'], 'h2_p': t2['p'].iloc[0], 'h2_diff': t2['diff'].iloc[0],
-                     'h3_p': t2['p'].iloc[1], 'sec_holm_min': t2['p_holm'].min(),
-                     'fa_cn_p': tfa.set_index('contrast').loc['C-N', 'p']})
-    import pandas as pd
-    return pd.DataFrame(rows)
+    with Pool(WORKERS) as pool:
+        return pd.DataFrame(pool.map(one_rep, [(prm, 1000 + r, n) for r in range(reps)], chunksize=5))
+
+
+def reml_deviance(y, X, Zs, var):
+    """-2 x REML log-likelihood written out from the full covariance matrix (no shared code with reml)."""
+    V = np.eye(len(y)) * var[-1] + sum(v * Z @ Z.T for v, Z in zip(var, Zs))
+    Vi = np.linalg.inv(V)
+    XV = X.T @ Vi @ X
+    r = y - X @ np.linalg.solve(XV, X.T @ Vi @ y)
+    return np.linalg.slogdet(V)[1] + np.linalg.slogdet(XV)[1] + r @ Vi @ r
+
+
+def compare_fits(seed):
+    df, *_, long = dataset(seed, S.NULL_ITEMS, 15)
+    y, X, Zs, _, col = A.mixed_design(df, long, 'N')
+    b, V, var, _ = A.reml(y, X, Zs)
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore')
+        vc = VCSpec(list('abcd'), [[[f'{k}{i}' for i in range(Z.shape[1])]] for k, Z in enumerate(Zs)], [[Z] for Z in Zs])
+        # 'powell': statsmodels' default optimiser often does not converge on this model
+        m = sm.MixedLM(y, X, groups=np.ones(len(y)), exog_re=None, exog_vc=vc).fit(reml=True, method='powell')
+    k = col['C']
+    return (reml_deviance(y, X, Zs, var) - reml_deviance(y, X, Zs, np.append(m.vcomp, m.scale)),
+            abs(m.fe_params[k] - b[k]), abs(m.bse_fe[k] / np.sqrt(V[k, k]) - 1))
+
+
+def check_mixed():
+    """The fast REML code fits at least as well as statsmodels MixedLM and gives the same answer."""
+    with Pool(WORKERS) as pool:
+        d, est, se = np.array(pool.map(compare_fits, range(3, 15))).T
+    check('mixed model vs statsmodels (12 datasets)', d.max() < 0.01 and est.max() < 0.003 and se.max() < 0.03,
+          f'worst deviance excess {d.max():.4f}, estimate gap {est.max():.5f}, SE gap {100 * se.max():.1f}%')
 
 
 def true_diffs(prm):
@@ -130,6 +177,7 @@ def main():
     check_parsing()
     check_exclusions()
     check_anonymise()
+    check_mixed()
 
     R = a.reps
     mc = 2 * np.sqrt(0.05 * 0.95 / R)  # 2 Monte Carlo SEs around a 5% rate
@@ -142,7 +190,17 @@ def main():
     check('null secondary family (H2+H3, Holm) error', sec <= 0.05 + mc, f'{sec:.3f} (limit .05 + {mc:.3f})')
     fa = (null['fa_cn_p'] < .05).mean()
     check('null false-alarm check (C-N) false positives', fa <= 0.05 + mc, f'{fa:.3f} (limit .05 + {mc:.3f})')
+    for name, col in (("null d' co-analysis family", 'dp_holm_min'), ('null taught-vs-transfer test', 'tt_p')):
+        v = (null[col] < .05).mean()
+        check(name, v <= 0.05 + mc, f'{v:.3f} (limit .05 + {mc:.3f})')
     print(f'       null E1 (P-N, unadjusted) p < .05: {(null["pn_p"] < .05).mean():.3f}; mean C-N estimate {null["cn"].mean():+.4f} (truth 0)')
+
+    # Arm effects that vary by item, zero on average: the ANCOVA treats items as fixed, the mixed model does not.
+    het = run_reps(S.NULL_ITEMS, R, a.n)
+    mixed = (het['mix_holm_min'] < .05).mean()
+    anc = ((het['cn_holm'] < .05) | (het['cp_holm'] < .05)).mean()
+    check('mixed model, arm effect varies by item (SD .5), zero on average', mixed <= 0.05 + mc and het['mix_ok'].mean() > .98,
+          f'{mixed:.3f} (limit .05 + {mc:.3f}); the ANCOVA gives {anc:.3f} on the same data')
 
     eff = run_reps(S.EFFECT, R, a.n)
     t_cn, t_cp = true_diffs(S.EFFECT)
@@ -155,7 +213,10 @@ def main():
               f'true diff {truth:.3f}, mean estimate {eff[col].mean():.3f} (bias {bias:+.4f}, MC SE {se:.4f}); '
               f'95% CI coverage {cover:.3f}')
     print(f'       planted effect: mean d (C-N) {eff["cn_d"].mean():.2f}; power H1a (C-N, Holm) {(eff["cn_holm"] < .05).mean():.2f}, '
-          f'H1b (C-P, Holm) {(eff["cp_holm"] < .05).mean():.2f}, H2 {(eff["h2_p"] < .05).mean():.2f} at n = {a.n} per arm')
+          f'H1b (C-P, Holm) {(eff["cp_holm"] < .05).mean():.2f}, H2 {(eff["h2_p"] < .05).mean():.2f}, mixed model (C-N) {(eff["mix_cn_holm"] < .05).mean():.2f} at n = {a.n} per arm')
+    pil = run_reps(S.EFFECT_PILOT, R, a.n)
+    print(f'       same planted effect at the pilot hit rate: true diff {true_diffs(S.EFFECT_PILOT)[0]:.3f}, mean d {pil["cn_d"].mean():.2f}; power H1a {(pil["cn_holm"] < .05).mean():.2f}, '
+          f'H1b {(pil["cp_holm"] < .05).mean():.2f}, H3 (unadjusted) {(pil["h3_p"] < .05).mean():.2f}, mixed model (C-N) {(pil["mix_cn_holm"] < .05).mean():.2f}')
     print('ALL PASS' if all(RESULTS) else 'SOME CHECKS FAILED')
     sys.exit(0 if all(RESULTS) else 1)
 

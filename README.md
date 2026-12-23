@@ -44,7 +44,8 @@ simulated browser (25 s minimum, visible time only; one page question each) -> p
 + appeal 1-7) -> message probe (+ ratings in P/C, attention check 2) -> GFM -> honesty item, retest
 opt-in -> submit -> debrief, completion code (+ retest code).
 
-Arms: N no badge; P the flagged badge only; C badge + explainer panel open with one fixed card per
+Arms: N no badge; P the flagged badge with the line "Trang này có thể đang thao túng bạn thế nào?" as
+plain text (since 23/12); C the same badge and line + explainer panel open with one fixed card per
 page ("Xem thêm" works, no rotation). Badge/panel styles are copied from AwareNet's content.js; card
 text is generated from AwareNet's edu-cards.js by `node tools/sync-cards.js` (do not edit
 `study/js/cards.js` by hand). Participant-facing text lives in `study/js/content.js`; settings and
@@ -84,8 +85,24 @@ IP, user agent or URL is stored. Progress is kept in localStorage, so a reload r
 |---|---|---|
 | `PHASE` | `pilot` (default if missing), `main`, `closed` | pilot: only `?pilot=1` works, up to `PILOT_CAP`; main: only the main link works; closed: no new starts, sessions in progress can still be submitted |
 | `PILOT_CAP` | number, default 15 | A place = a completed pilot session, or a start (past the screener) in the last 90 min not yet submitted |
-| `MAIN_CAP` | number, default 175 (for ~150 valid) | Same counting for the main study. Counts COMPLETED sessions, not valid ones: raise it if exclusions leave fewer than 150 valid (stop rule: 150 valid or 22/12) |
+| `MAIN_CAP` | number, default 175 (for ~150 valid) | Same counting for the main study. Counts COMPLETED sessions, not valid ones: raise it if exclusions leave fewer than 150 valid (stop rule: 150 valid or 28/12) |
 | `RETEST` | `open` | `retest.html` accepts answers; anything else = closed |
+
+### Retest invitations (`apps-script/invites.gs`)
+
+Emails the retest link once to everyone on day 7-10 who opted in, every morning between 8:00 and 9:00,
+from the Google account that owns the payment Sheet, and sends you a summary (counts only).
+
+1. Payment form: the retest question offers 5.000đ; "Có" leads to a section with one required short-answer
+   question, "Email để nhận lời mời" (response validation: Text -> Email); "Không" goes to Submit.
+2. Payment Sheet -> Extensions -> Apps Script -> paste `invites.gs` (NOT into the data Sheet's script).
+3. Set `START_DATE` to the first day of the main study, so pilot rows are skipped.
+4. Run `setup` once and accept the permissions, then `sendTest` and check the email you get.
+
+Before day 7: fill `retestPaymentFormUrl` and set `RETEST` = `open`. If either is missing, nobody is emailed
+and the summary says why. `BY HAND` rows have no usable email: use the Zalo link and message, tick `Sent`.
+Keep the `Invites` tab until the retest closes (it records who was invited); delete it with the contact
+details within 30 days of the last payment. Test: `node tools/test-invites.js`.
 
 `?dev=1` is never locked (it sends nothing). Closed links show "Khảo sát hiện chưa mở"; a full pilot
 shows "Đợt thử nghiệm đã đủ người". When the pilot ends: set `PHASE` to `closed` until the
@@ -107,12 +124,12 @@ Before sharing on OSF: drop `completionCode` and `retestCode`.
 `analysis/analysis.py` reads the `sessions` tab downloaded as CSV (File → Download → CSV, one tab
 at a time), scores everyone from `items.json`, applies the preregistered exclusions and writes
 `report.md`, `tables/*.csv` and `participants.csv` (anonymised: no codes, free text or timestamps).
-The plan it implements is the AwareNet proposal, sections 3, 4.2, 4.5, 4.6 and 8. Choices the proposal leaves
-open are marked `[DECIDE]` in the code and listed at the end of the report.
+The plan it implements is the AwareNet proposal, sections 3, 4.2, 4.5, 4.6 and 8. Finer choices are listed at
+the end of the report.
 
 ```bash
 python3 -m venv analysis/.venv && analysis/.venv/bin/pip install -r analysis/requirements.txt
-analysis/.venv/bin/python analysis/check_sim.py                 # checks on simulated data (~2 min)
+analysis/.venv/bin/python analysis/check_sim.py                 # checks on simulated data (~1-2 min, uses several cores)
 analysis/.venv/bin/python analysis/simulate.py /tmp/sim         # one fake dataset, Sheet format
 analysis/.venv/bin/python analysis/analysis.py /tmp/sim/sessions.csv --retest /tmp/sim/retest.csv --out /tmp/sim/out
 analysis/.venv/bin/python analysis/analysis.py data/sessions.csv --pilot      # pilot checks only
@@ -123,7 +140,8 @@ analysis/.venv/bin/python analysis/analysis.py data/sessions.csv --pilot      # 
   the arms. Use it to check the exclusions and assumptions, then fix the script, then unblind.
 - `check_sim.py` verifies: split-cell CSV parsing; every planted bad row excluded for its reason
   and no clean row excluded; H1 family-wise error ≤ 5% and H2 false positives ≤ 5% on null data;
-  unbiased estimates and ~95% CI coverage on a planted effect (d ≈ 0.5); and it reports the power.
+  unbiased estimates and ~95% CI coverage on a planted effect (d ≈ 0.5); the mixed model against
+  statsmodels and with arm effects that vary by item; and it reports the power, also at the pilot hit rate.
 - Keep real data in `analysis/data/` and results in `analysis/out/` (both git-ignored).
 - After the last payment, the retest close and the withdrawal date (`withdrawBy`): run
   `analysis/anonymise.py` (links retests, removes all codes, applies withdrawals), then delete the

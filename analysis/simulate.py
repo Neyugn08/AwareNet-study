@@ -40,6 +40,10 @@ NULL = dict(practice=0.15, eff_c_taught=0.0, eff_c_transfer=0.0, eff_p=0.0, fa_s
 # A planted effect sized to give roughly d = 0.5 on post-test discernment for C vs N.
 EFFECT = dict(practice=0.15, eff_c_taught=2.0, eff_c_transfer=0.7, eff_p=0.2, fa_shift={'N': 0, 'P': 0.1, 'C': 0.15},
               appeal_c=0.5, gfm_c=0.8)
+# The same planted effect at the hit rates seen in the pilots (arm N ~.8 instead of ~.57): less room to improve.
+EFFECT_PILOT = dict(EFFECT, base_manip=1.6)
+# No average card effect, but every arm's effect varies from item to item (SD in logits).
+NULL_ITEMS = dict(NULL, item_arm_sd=0.5)
 CONTAM = dict(attention=0.05, speed=0.03, straightline=0.02, dishonest=0.03, ineligible=0.01, duplicate=0.02, pilot=12)
 
 
@@ -63,13 +67,15 @@ def item_params(items, seed=99):
 
 def p_yes(it, theta, arm, post, prm, b):
     if it['answer'] == 'trick':
-        x = b[it['id']] + theta + (prm['practice'] if post else 0)
+        x = b[it['id']] + prm.get('base_manip', 0) + theta + (prm['practice'] if post else 0)
         if post and arm == 'C':
             x += prm['eff_c_taught'] if it['trick'] in TAUGHT else prm['eff_c_transfer']
         if post and arm == 'P':
             x += prm['eff_p']
     else:
         x = b[it['id']] - 0.6 * theta + (prm['fa_shift'][arm] if post else 0)
+    if post:
+        x = x + prm.get('item_arm', {}).get((it['id'], arm), 0)
     return logistic(x)
 
 
@@ -175,6 +181,9 @@ def simulate(n_per_arm=50, prm=NULL, seed=1, contam=CONTAM, retest=True):
     rnd = random.Random(seed)
     items = load_items()
     b, g = item_params(items)
+    if prm.get('item_arm_sd'):  # own generator, so datasets without this option stay identical
+        r2 = np.random.default_rng([seed, 1])
+        prm = dict(prm, item_arm={(it['id'], a): r2.normal(0, prm['item_arm_sd']) for it in items for a in 'NPC'})
     t0 = datetime(2026, 12, 6, 2, 0, tzinfo=timezone.utc)
     combos = [(a, o) for a in ['N', 'P', 'C'] for o in ['XY', 'YX']]
     plan = []

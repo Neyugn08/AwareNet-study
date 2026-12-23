@@ -15,9 +15,9 @@ window.STUDY_CONFIG = {
   paymentText: '10.000đ', // main study, decided 13/12 after the pilot (pilot paid 15.000đ)
 
   // Optional delayed retest (proposal 4.5). false = drop it (no opt-in question, no retest code).
-  retestEnabled: false, // retest GO (13/12); off during the second pilot, turn on (true) for the main study
-  retestPaymentText: '8.000đ', // decided 13/12
-  retestPaymentFormUrl: '', // [FILL] separate form: retest completion code + phone/MoMo
+  retestEnabled: true, // retest GO (13/12); off during the second pilot, turn on (true) for the main study
+  retestPaymentText: '5.000đ', // decided 23/12 (was 8.000đ); same as PAY in apps-script/invites.gs
+  retestPaymentFormUrl: 'https://docs.google.com/forms/d/e/1FAIpQLSeIeT6rPum7ZhlnKvVKBPOkJ_cFI95wjJzswJIV923cPXPwJA/viewform?usp=pp_url&entry.1801482748={code}', // [FILL] separate form: retest completion code + phone/MoMo
 
   // Author contact shown on the information sheet and the debrief. [FILL]
   contact: 'vukhangnguyen08@gmail.com',

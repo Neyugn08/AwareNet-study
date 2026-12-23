@@ -43,9 +43,10 @@ window.STUDY_CONTENT = {
     }
   ],
 
-  // The badge (arms P and C). Proposal 4: the extension's flagged badge, same text in P and C.
+  // The badge (arms P and C). Proposal 4: the extension's flagged badge, same text in P and C
+  // (since 23/12 both lines; in P the second line is plain text, in C it opens/closes the card).
   badgeText: '⚠️ Phát hiện nội dung cờ bạc',
-  badgeWhy: 'Trang này có thể đang thao túng bạn thế nào?', // C only (i18n badge_why)
+  badgeWhy: 'Trang này có thể đang thao túng bạn thế nào?', // i18n badge_why
   panelHeading: 'Vì sao có cảnh báo này?', // i18n edu_heading
 
   // ---------- quiz (items.json -> quiz) ----------
@@ -130,7 +131,7 @@ window.STUDY_CONTENT = {
     // id is what is stored; shown in a fixed shuffled order per participant except the last one.
     o: [
       { id: 'card', label: 'Muốn rút tiền thưởng thì phải cược gấp nhiều lần số tiền đó' },
-      { id: 'badge', label: 'Chỉ báo rằng trang có nội dung cờ bạc, không giải thích thêm' },
+      { id: 'badge', label: 'Chỉ báo rằng trang có nội dung cờ bạc và có thể đang thao túng bạn, không giải thích thêm' },
       { id: 'decoy', label: 'Trang này có thể đánh cắp thông tin cá nhân của bạn' },
       { id: 'dont_remember', label: 'Tôi không nhớ nội dung', fixed: true }
     ]

@@ -6,9 +6,9 @@ scores every participant from items.json, applies the preregistered exclusions, 
 and writes a report (report.md) plus every table (tables/*.csv) and the anonymised per-participant
 dataset for OSF (participants.csv).
 
-Plan: AwareNet docs/research/research_proposal.txt, sections 3 (H1, H2, E1-E7), 4.2 (scores),
-4.5 (retest), 4.6 (GFM) and 8 (exclusions, models, robustness, blinding). Every choice the
-proposal leaves open is marked [DECIDE] here and in the report, to settle before preregistering.
+Plan: AwareNet docs/research/research_proposal.txt, sections 3 (H1-H3, E1-E7), 4.2 (scores),
+4.5 (retest), 4.6 (GFM) and 8 (exclusions, models, robustness, blinding). Finer choices
+are listed at the end of the report (DECISIONS) and are part of the preregistration.
 
 Usage (from the repo root):
   analysis/.venv/bin/python analysis/analysis.py SESSIONS [--retest RETEST.csv] [--out DIR]
@@ -32,7 +32,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import statsmodels.formula.api as smf
-from scipy import stats
+from scipy import linalg, optimize, stats
 from statsmodels.stats.anova import anova_lm
 from statsmodels.stats.multitest import multipletests
 
@@ -55,7 +55,11 @@ FLAGGED_PAGES = ['p1', 'p3', 'p4', 'p6']
 PROBE_CORRECT = {'N': 'none_seen', 'P': 'badge', 'C': 'card'}
 VN = timezone(timedelta(hours=7))
 RETEST_WINDOW_DAYS = (7, 10)              # proposal 4.5, local (Vietnam) calendar days
-RETEST_HARD_CLOSE = datetime(2026, 12, 29, 23, 59, 59, tzinfo=VN)
+RETEST_HARD_CLOSE = datetime(2027, 1, 7, 23, 59, 59, tzinfo=VN)  # moved from 29/12 (sessions run 23-28/12)
+# Planned standard errors for H1, E1, H2, H3, the false-alarm check and the taught-vs-transfer test
+# (decided 23/12): HC3, because ceiling or suspicion can change the spread in one arm. The classic
+# OLS version is reported as a robustness row.
+PLANNED_COV = 'HC3'
 EXCLUSION_REASONS = ['ineligible', 'attention', 'speed', 'straightline', 'honesty']
 
 
@@ -219,13 +223,13 @@ def row_yes(q):
 # ----------------------------------------------------------------------------------------------
 def flag_exclusions(df):
     df = df.copy()
-    # [DECIDE] "< 1/3 of the median": median over all received non-pilot sessions, before any
+    # "< 1/3 of the median": median over all received non-pilot sessions, before any
     # exclusion (so the rule does not depend on the other rules).
     med = df['total_min'].median()
     df['x_ineligible'] = ~df['eligible']
     df['x_attention'] = ~(df['ac1_pass'] & df['ac2_pass'])
     df['x_speed'] = df['total_min'] < med / 3
-    # [DECIDE] "identical answers on all quiz items": the same yes/no on all 24 pre+post items.
+    # "identical answers on all quiz items": the same yes/no on all 24 pre+post items.
     df['x_straightline'] = df['straightline']
     df['x_honesty'] = df['honest'].eq(False)
     df['excluded'] = df[[f'x_{r}' for r in EXCLUSION_REASONS]].any(axis=1)
@@ -253,7 +257,8 @@ def ancova(df, y, covs, contrasts, ref, cov_type='nonrobust'):
     difference divided by the same SD (the SD is treated as fixed: an approximation)."""
     data = df.dropna(subset=[y] + _cols(covs))
     arm_term = f"C(arm, Treatment('{ref}'))"
-    res = smf.ols(f'{y} ~ {arm_term}' + ''.join(f' + {c}' for c in covs), data=data).fit(cov_type=cov_type)
+    res = smf.ols(f'{y} ~ {arm_term}' + ''.join(f' + {c}' for c in covs), data=data).fit(
+        cov_type=cov_type, use_t=True)  # without use_t, HC3 would use the normal instead of the t distribution
     arms = sorted(data['arm'].unique())
     sd = pooled_sd(data, y, arms)
     rows = []
@@ -350,10 +355,10 @@ def omega_total(X):
 # ----------------------------------------------------------------------------------------------
 # The planned models (also used by check_sim.py)
 # ----------------------------------------------------------------------------------------------
-def primary(df, ref='N'):
+def primary(df, ref='N', cov_type=PLANNED_COV):
     """H1: post disc ~ arm + pre disc + order; contrasts C-N, C-P, Holm over the two. E1 (P-N)
     comes from the same model, unadjusted."""
-    res, t = ancova(df, 'post_disc', ['pre_disc', 'C(order)'], [('C', 'N'), ('C', 'P'), ('P', 'N')], ref)
+    res, t = ancova(df, 'post_disc', ['pre_disc', 'C(order)'], [('C', 'N'), ('C', 'P'), ('P', 'N')], ref, cov_type)
     h1 = t['contrast'].isin(['C-N', 'C-P'])
     t['p_holm'] = np.nan
     t.loc[h1, 'p_holm'] = multipletests(t.loc[h1, 'p'], method='holm')[1]
@@ -361,16 +366,16 @@ def primary(df, ref='N'):
     return res, t
 
 
-def secondary_h2(df, ref='N'):
-    res, t = ancova(df, 'post_appeal_manip', ['pre_disc', 'C(order)'], [('C', 'N')], ref)
+def secondary_h2(df, ref='N', cov_type=PLANNED_COV):
+    res, t = ancova(df, 'post_appeal_manip', ['pre_disc', 'C(order)'], [('C', 'N')], ref, cov_type)
     t['role'] = 'H2 (secondary; predicted C < N, so a negative difference)'
     return res, t
 
 
-def secondary_h3(df, ref='N'):
+def secondary_h3(df, ref='N', cov_type=PLANNED_COV):
     """H3 (added 15/12, before preregistration): post-test hit rate on the 5 TAUGHT-trick items
     ~ arm + pre-test taught hit rate + order; predicted C > N (a positive difference)."""
-    res, t = ancova(df, 'post_hit_taught', ['pre_hit_taught', 'C(order)'], [('C', 'N')], ref)
+    res, t = ancova(df, 'post_hit_taught', ['pre_hit_taught', 'C(order)'], [('C', 'N')], ref, cov_type)
     t['role'] = 'H3 (secondary; predicted C > N, so a positive difference)'
     return res, t
 
@@ -384,35 +389,171 @@ def secondary(df, ref='N'):
     return (r2, r3), t
 
 
-def fa_check(df, ref='N'):
+def fa_check(df, ref='N', cov_type=PLANNED_COV):
     """Planned check (4.2): post-test false-alarm rate ~ arm + pre-test FA + order; C-N and C-P,
     two-sided, no correction (interpretive, not a hypothesis)."""
-    res, t = ancova(df, 'post_fa', ['pre_fa', 'C(order)'], [('C', 'N'), ('C', 'P')], ref)
+    res, t = ancova(df, 'post_fa', ['pre_fa', 'C(order)'], [('C', 'N'), ('C', 'P')], ref, cov_type)
     t['role'] = 'planned check (two-sided, uncorrected)'
     return res, t
 
 
-def interpret(h1, sec, fa):
-    """Pre-registered reading of C vs N (decided 15/12). 'up'/'down' = p < .05 in that direction
-    (Holm p for H1 and H3, plain p for false alarms); 'flat' otherwise."""
-    def direction(t, contrast, pcol, role=None):
-        r = t[(t['contrast'] == contrast) & (t['role'].str.startswith(role) if role else True)]
-        if r.empty or not np.isfinite(r[pcol].iloc[0]):
-            return 'n/a'
-        return ('up' if r['diff'].iloc[0] > 0 else 'down') if r[pcol].iloc[0] < .05 else 'flat'
-    d1 = direction(h1, 'C-N', 'p_holm')
-    d3 = direction(sec, 'C-N', 'p_holm', 'H3')
-    dfa = direction(fa, 'C-N', 'p')
-    rules = {('up', 'up', 'flat'): 'the card improves telling tricks from honest pages',
-             ('up', 'flat', 'flat'): 'the card improves discernment (not specifically on taught tricks)',
-             ('flat', 'up', 'up'): 'the card raises suspicion of everything, not discrimination',
-             ('flat', 'up', 'flat'): 'the card helps on taught tricks, but the net gain in discernment is too small to detect at this sample size',
-             ('flat', 'flat', 'flat'): 'no detectable effect of the card',
-             ('flat', 'flat', 'up'): 'the card raises suspicion of honest pages without better trick detection',
-             ('down', 'flat', 'up'): 'the card lowers discernment by raising suspicion of honest pages',
-             ('down', 'up', 'up'): 'the card raises suspicion more than it improves detection'}
-    reading = rules.get((d1, d3, dfa), 'pattern not covered by the pre-registered table: describe it, do not interpret it as support')
-    return {'H1 discernment C-N': d1, 'H3 taught hits C-N': d3, 'false alarms C-N': dfa, 'reading': reading}
+def dprime_coanalysis(df, contrasts, ref='N', cov_type=PLANNED_COV):
+    """Named co-analysis of H1 (decided 23/12): the H1 model with d' in place of hit - false-alarm
+    rate, which moves when people only become more suspicious. Holm over C-N and C-P."""
+    _, t = ancova(df, 'post_dprime', ['pre_dprime', 'C(order)'], contrasts, ref, cov_type)
+    if contrasts == [('C', 'N'), ('C', 'P')]:
+        t['p_holm'] = multipletests(t['p'], method='holm')[1]
+    return t
+
+
+def taught_vs_transfer(df, contrasts, ref='N', cov_type=PLANNED_COV):
+    """E2 (decided 23/12): is the card's gain larger on taught than on transfer tricks? Outcome =
+    taught hit rate - transfer hit rate (post), adjusted for the same difference on the pre-test.
+    Replaces comparing "H3 significant" with "E2 not significant". Low power: 5 vs 3 items."""
+    d = df.assign(post_tt=df['post_hit_taught'] - df['post_hit_transfer'], pre_tt=df['pre_hit_taught'] - df['pre_hit_transfer'])
+    return ancova(d, 'post_tt', ['pre_tt', 'C(order)'], contrasts, ref, cov_type)[1]
+
+
+def _dummies(keys):
+    codes, levels = pd.factorize(pd.Series(keys))
+    Z = np.zeros((len(codes), len(levels)))
+    Z[np.arange(len(codes)), codes] = 1
+    return Z
+
+
+def reml(y, X, Zs):
+    """Linear mixed model y = Xb + sum_k Z_k u_k + e with independent u_k ~ N(0, v_k), by REML.
+    Zs = [person, person x trick, item, item x arm]; everybody answers the same number of trick and
+    ordinary items, so the two person effects are solved in closed form (fast). Returns (b, cov(b),
+    variances [v_1..v_4, residual], converged). Compared with statsmodels in check_sim.py."""
+    n, p = X.shape
+    person, cell, item, item_arm = Zs
+    M = np.column_stack([item, item_arm, X, y])      # everything except the person effects
+    m = item.shape[1] + item_arm.shape[1]
+    which = np.repeat([0, 1], [item.shape[1], item_arm.shape[1]])
+    # Sums per person, separately for the two kinds of item (trick / ordinary).
+    size = cell.sum(axis=0)
+    kinds = [np.flatnonzero(size == s) for s in np.unique(size)]
+    n_kind = np.unique(size)
+    if len(kinds) != 2 or any(len(k) != person.shape[1] for k in kinds):
+        raise ValueError('mixed model: every person needs the same trick / ordinary item counts')
+    owner = (cell.T @ person).argmax(axis=1)
+    sums = [(cell[:, k[np.argsort(owner[k])]]).T @ M for k in kinds]
+    G, S = M.T @ M, [[a.T @ b for b in sums] for a in sums]
+
+    def parts(ratio):  # ratio = random-effect variance / residual variance
+        C = ratio[0] + np.diag([ratio[1]] * 2)       # covariance of one person's two cells
+        T = np.eye(2) + C * n_kind                   # I + C U'U
+        K = np.linalg.solve(T, C)                    # Woodbury: W^-1 = I - U K U'
+        H = G - sum(K[i, j] * S[i][j] for i in (0, 1) for j in (0, 1))
+        d = np.sqrt(ratio[2:])[which]
+        A = H[:m, :m] * d[:, None] * d
+        A[np.diag_indices(m)] += 1
+        L = linalg.cholesky(A, lower=True)
+        R = linalg.solve_triangular(L, d[:, None] * H[:m, m:], lower=True)
+        F = H[m:, m:] - R.T @ R                      # [X y]' V^-1 [X y]
+        beta = np.linalg.solve(F[:p, :p], F[:p, p])
+        logdet = person.shape[1] * np.linalg.slogdet(T)[1] + 2 * np.log(np.diag(L)).sum()
+        return logdet, F[:p, :p], beta, F[p, p] - beta @ F[:p, p]
+
+    def loss(ratio):
+        logdet, XVX, _, q = parts(ratio)
+        return logdet + np.linalg.slogdet(XVX)[1] + (n - p) * np.log(q / (n - p))
+
+    # Several starts, best one kept: a single start can get stuck where one variance is zero.
+    # Ratios above 25 are implausible and make the Cholesky unstable.
+    starts = ([.1, .1, .1, .1], [.01, .01, .01, .01], [.01, .01, .2, .2], [.1, .1, .01, .2])
+    fit = min((optimize.minimize(loss, s, method='L-BFGS-B', bounds=[(0, 25)] * 4) for s in starts), key=lambda f: f.fun)
+    _, XVX, beta, q = parts(fit.x)
+    s2 = q / (n - p)
+    return beta, s2 * np.linalg.inv(XVX), np.append(fit.x * s2, s2), bool(fit.success)
+
+
+def mixed_design(df, long, ref):
+    """Post-test answers as (y, X, random-effect matrices, number of items, arm -> column)."""
+    L = long[(long['test'] == 'post') & long['sessionId'].isin(df['sessionId'])].merge(
+        df[['sessionId', 'arm', 'order', 'pre_disc']], on='sessionId')
+    trick = (L['type'] != 'ordinary').to_numpy()
+    others = [a for a in sorted(L['arm'].unique()) if a != ref]
+    B = np.column_stack([np.ones(len(L))] + [L['arm'].eq(a) for a in others]
+                        + [L['pre_disc'] - df['pre_disc'].mean(), L['order'].eq(sorted(L['order'].unique())[-1]) - 0.5]).astype(float)
+    X = np.hstack([B, B * (trick - 0.5)[:, None]])  # second half: effects on (trick - ordinary) = discernment
+    Zs = [_dummies(L['sessionId']), _dummies(L['sessionId'] + '|' + pd.Series(trick).astype(str)),
+          _dummies(L['item']), _dummies(L['item'] + '|' + L['arm'])]
+    return L['yes'].to_numpy(dtype=float), X, Zs, L['item'].nunique(), {a: B.shape[1] + 1 + k for k, a in enumerate(others)}
+
+
+def mixed_model(df, long, contrasts, ref='N'):
+    """H1 with random people AND random items (decided 23/12). The ANCOVA treats the quiz items as
+    fixed, so it says nothing about NEW pages (RQ1). Linear model on single yes/no answers:
+      yes ~ trick * (arm + pre-test discernment + order) + (person) + (person x trick) + (item) + (item x arm)
+    The arm x trick coefficient is the discernment difference, on the same scale as H1. t test with
+    (items - 2) df: calibrated on simulated data where the arm effect varies by item. Holm over C-N, C-P."""
+    y, X, Zs, n_items, col = mixed_design(df, long, ref)
+    b, V, var, ok = reml(y, X, Zs)
+    rows = []
+    for a1, a2 in contrasts:
+        c = np.zeros(X.shape[1])
+        for arm, sign in ((a1, 1), (a2, -1)):
+            if arm != ref:
+                c[col[arm]] += sign
+        est, se = float(c @ b), float(np.sqrt(c @ V @ c))
+        h = stats.t.ppf(0.975, n_items - 2) * se
+        rows.append({'outcome': 'discernment (random people and items)', 'contrast': f'{a1}-{a2}', 'diff': est, 'ci_lo': est - h,
+                     'ci_hi': est + h, 'p': float(2 * stats.t.sf(abs(est / se), n_items - 2)), 'n': len(df), 'items': n_items,
+                     'sd_item_x_arm': float(np.sqrt(var[3])), 'converged': ok})
+    t = pd.DataFrame(rows)
+    if contrasts == [('C', 'N'), ('C', 'P')]:
+        t['p_holm'] = multipletests(t['p'], method='holm')[1]
+    return t
+
+
+# Wording fixed 23/12, before any main data (proposal section 3): the pattern expected most.
+MODAL_READING = ('right after forced exposure, the card group identified more of the taught tricks than the no-message group, '
+                 'but this study does not show that the card improved discernment. The discernment CI gives the effects not ruled out. '
+                 'The extra hits could come from learning the tricks, from greater suspicion, or both, and this study cannot tell which; '
+                 'H3 is not counted as support for H1')
+MODAL_READING_FA = ('right after forced exposure, the card group gave more "trick" answers on taught tricks AND on honest pages. '
+                    'This fits greater suspicion; learning is not ruled out, but better discernment is not shown')
+
+
+def e2_reading(t):
+    """Pre-registered reading of the C-N taught-vs-transfer test (23/12)."""
+    r = t.iloc[0]
+    if r['p'] >= .05:
+        return ('inconclusive. It supports neither account: not that the mechanism content drove the gain, and not that the gain was '
+                'general (more words, more caution). It does not show that the two gains are equal; the CI gives the differences not ruled out')
+    if r['diff'] > 0:
+        return ('the C-N gain is larger on taught than on transfer tricks: favours the mechanism content over general caution, '
+                'on these items (the two sets also differ in difficulty)')
+    return 'the C-N gain is larger on transfer than on taught tricks: does not fit the mechanism account'
+
+
+def interpret(h1, sec, fa, dp, mix):
+    """Pre-registered reading of C vs N (15/12, revised 23/12): estimates with 95% CIs first. 'up' /
+    'down' = p < .05 in that direction (Holm p for H1, H3, d' and the mixed model, plain p for false
+    alarms); anything else is 'unclear', NOT "no effect": its CI shows what is not ruled out."""
+    out, lab = [], {}
+    for name, t, pcol, role in (('H1 discernment', h1, 'p_holm', None), ("d' co-analysis", dp, 'p_holm', None),
+                                ('H1, random people and items', mix, 'p_holm', None), ('H3 taught hits', sec, 'p_holm', 'H3'),
+                                ('false alarms', fa, 'p', None)):
+        r = t[(t['contrast'] == 'C-N') & (t['role'].str.startswith(role) if role else True)].iloc[0]
+        lab[name] = ('up' if r['diff'] > 0 else 'down') if r[pcol] < .05 else 'unclear'
+        out.append({'C vs N': name, 'diff': r['diff'], 'ci_lo': r['ci_lo'], 'ci_hi': r['ci_hi'], 'direction': lab[name]})
+    d1, d3, dfa = lab['H1 discernment'], lab['H3 taught hits'], lab['false alarms']
+    rules = {('up', 'up', 'unclear'): 'better discernment on these items, taught tricks included, right after forced exposure; a rise in false alarms is not shown, but see its CI for what is not ruled out',
+             ('up', 'unclear', 'unclear'): 'better discernment on these items right after forced exposure; a gain on the taught tricks is not shown separately',
+             ('unclear', 'up', 'up'): MODAL_READING_FA,
+             ('unclear', 'up', 'unclear'): MODAL_READING,
+             ('unclear', 'unclear', 'unclear'): 'inconclusive: no effect shown, and the CIs give the effects that are not ruled out',
+             ('unclear', 'unclear', 'up'): 'more honest pages called tricks; better trick detection not shown'}
+    reading = 'lower discernment with more false alarms: fits rising suspicion' if (d1, dfa) == ('down', 'up') else \
+        rules.get((d1, d3, dfa), 'pattern not covered by the pre-registered table: describe it, do not read it as support')
+    if d1 == 'up' and lab["d' co-analysis"] != 'up':
+        reading += ". d' does not confirm it: do not call it better discrimination"
+    if d1 == 'up' and lab['H1, random people and items'] != 'up':
+        reading += '. The model with random items does not confirm it: limit the claim to these items, not new pages'
+    return pd.DataFrame(out), reading
 
 
 def blinded_pairs(arms):
@@ -549,16 +690,20 @@ def analyse_main(df_all, long_all, rep, retest_payloads, items, unblind, dups):
     if unblind:
         res, t1 = primary(df, ref)
     else:
-        res, t1 = ancova(df, 'post_disc', ['pre_disc', 'C(order)'], blinded_pairs(arms), ref)
-    rep.table('h1_primary', t1)
+        res, t1 = ancova(df, 'post_disc', ['pre_disc', 'C(order)'], blinded_pairs(arms), ref, PLANNED_COV)
+    rep.table('h1_primary', t1, f'{PLANNED_COV} standard errors')
+    h1c = [('C', 'N'), ('C', 'P')] if unblind else blinded_pairs(arms)
+    tdp = dprime_coanalysis(df, h1c, ref)
+    rep.table('h1_dprime', tdp, "co-analysis: d' instead of hit - false-alarm rate; reported next to H1 whatever it shows")
+    tmix = mixed_model(df, long_all, h1c, ref)
+    rep.table('h1_mixed_items', tmix, 'random people and random items: does the H1 result extend to new pages? sd_item_x_arm = how much the arm effect varies by item')
     checks = [assumption_checks(df, 'post_disc', ['pre_disc', 'C(order)'], ref, res)]
 
-    # Robustness (proposal 8): d' outcome, no exclusions, rank-based ANCOVA
+    # Robustness (proposal 8): classic standard errors, no exclusions, rank-based ANCOVA
     rob = []
     contrasts = [('C', 'N'), ('C', 'P')] if unblind else blinded_pairs(arms)
-    for label, frame, y, cov in (("d' instead of discernment", df, 'post_dprime', 'pre_dprime'),
-                                 ('no exclusions', df_x, 'post_disc', 'pre_disc')):
-        _, t = ancova(frame, y, [cov, 'C(order)'], contrasts, ref)
+    for label, frame, cov_type in (('classic OLS standard errors', df, 'nonrobust'), ('no exclusions', df_x, PLANNED_COV)):
+        _, t = ancova(frame, 'post_disc', ['pre_disc', 'C(order)'], contrasts, ref, cov_type)
         t.insert(0, 'check', label)
         rob.append(t)
     rk = df.assign(r_post=df['post_disc'].rank(), r_pre=df['pre_disc'].rank())
@@ -577,20 +722,20 @@ def analyse_main(df_all, long_all, rep, retest_payloads, items, unblind, dups):
     if unblind:
         res2, t2 = secondary_h2(df, ref)
     else:
-        res2, t2 = ancova(df, 'post_appeal_manip', ['pre_disc', 'C(order)'], blinded_pairs(arms), ref)
+        res2, t2 = ancova(df, 'post_appeal_manip', ['pre_disc', 'C(order)'], blinded_pairs(arms), ref, PLANNED_COV)
     if unblind:
         (res2, res3), tsec = secondary(df, ref)
         rep.table('h2_h3_secondary', tsec, 'Secondary family (H2 appeal, H3 taught-trick hits), Holm over the two')
     else:
         rep.table('h2_appeal', t2)
-        res3, t3 = ancova(df, 'post_hit_taught', ['pre_hit_taught', 'C(order)'], blinded_pairs(arms), ref)
+        res3, t3 = ancova(df, 'post_hit_taught', ['pre_hit_taught', 'C(order)'], blinded_pairs(arms), ref, PLANNED_COV)
         rep.h('5b. H3 (secondary): hit rate on the taught-trick items')
         rep.table('h3_taught_hits', t3)
     checks.append(assumption_checks(df, 'post_appeal_manip', ['pre_disc', 'C(order)'], ref, res2))
     # H2 robustness (decided 22/12: ratings pile up at 1, mostly in C, so spread differs by arm)
     h2c = [('C', 'N')] if unblind else blinded_pairs(arms)
-    _, ta = ancova(df, 'post_appeal_manip', ['pre_disc', 'C(order)'], h2c, ref, cov_type='HC3')
-    ta.insert(0, 'check', 'HC3 robust standard errors (unequal spread)')
+    _, ta = ancova(df, 'post_appeal_manip', ['pre_disc', 'C(order)'], h2c, ref, 'nonrobust')
+    ta.insert(0, 'check', 'classic OLS standard errors')
     rk2 = df.assign(r_app=df['post_appeal_manip'].rank(), r_pre=df['pre_disc'].rank())
     _, tb = ancova(rk2, 'r_app', ['r_pre', 'C(order)'], h2c, ref)
     tb.insert(0, 'check', 'rank-based ANCOVA (diff in rank units)')
@@ -605,11 +750,13 @@ def analyse_main(df_all, long_all, rep, retest_payloads, items, unblind, dups):
     if unblind:
         _, tfa = fa_check(df, ref)
     else:
-        _, tfa = ancova(df, 'post_fa', ['pre_fa', 'C(order)'], blinded_pairs(arms), ref)
+        _, tfa = ancova(df, 'post_fa', ['pre_fa', 'C(order)'], blinded_pairs(arms), ref, PLANNED_COV)
     rep.table('fa_check', tfa)
     if unblind:
         rep.h('5d. Pre-registered reading of the C vs N results')
-        rep.table('interpretation', pd.DataFrame([interpret(t1, tsec, tfa)]))
+        ti, reading = interpret(t1, tsec, tfa, tdp, tmix)
+        rep.table('interpretation', ti, '"unclear" does not mean "no effect": read the CI')
+        rep.p(f'Reading: {reading}.')
 
     rep.h('6. Assumption checks')
     rep.p('shapiro_p: normality of residuals; levene_p: equal residual variance across arms; '
@@ -622,8 +769,6 @@ def analyse_main(df_all, long_all, rep, retest_payloads, items, unblind, dups):
     pairs = [('C', 'N'), ('C', 'P'), ('P', 'N')] if unblind else blinded_pairs(arms)
     ex_tabs = []
     for label, y, cov in (('E2 transfer hit rate', 'post_hit_transfer', 'pre_hit_transfer'),
-                          ('E3 social-casino items, hit rate', 'post_hit_social', 'pre_hit_social'),
-                          ('E3 real-money items, hit rate', 'post_hit_money', 'pre_hit_money'),
                           ('Secondary: trick naming', 'post_naming', 'pre_naming'),
                           ('Taught-trick hit rate', 'post_hit_taught', 'pre_hit_taught'),
                           ('False-alarm rate', 'post_fa', 'pre_fa')):
@@ -631,7 +776,14 @@ def analyse_main(df_all, long_all, rep, retest_payloads, items, unblind, dups):
         t.insert(0, 'analysis', label)
         ex_tabs.append(t)
     rep.table('exploratory_quiz', pd.concat(ex_tabs, ignore_index=True),
-              'each: post score ~ arm + same score on the pre-test + order. E3 sets: coin packs = social casino; bonus, LDW, winner feed = real money')
+              'each: post score ~ arm + same score on the pre-test + order')
+    tt = taught_vs_transfer(df, [('C', 'N')] if unblind else blinded_pairs(arms), ref)
+    rep.table('e2_taught_vs_transfer', tt,
+              'E2: (taught - transfer) hit rate; a positive C-N difference = the gain is larger on taught tricks. Low power (5 vs 3 items per form)')
+    if unblind:
+        rep.p(f'Reading: {e2_reading(tt)}.')
+    rep.table('e3_descriptive', df.groupby('arm')[['pre_hit_social', 'post_hit_social', 'pre_hit_money', 'post_hit_money']].mean().round(2).reset_index(),
+              'E3, descriptive only (decided 23/12): the social-casino score is ONE item per form (coin packs), so no test. Real money = bonus, LDW, winner feed')
 
     # E7 GFM
     _, t = ancova(df, 'gfm_total', ['pre_disc'], [('C', 'N'), ('C', 'P')] if unblind else blinded_pairs(arms), ref)
@@ -639,7 +791,7 @@ def analyse_main(df_all, long_all, rep, retest_payloads, items, unblind, dups):
     rep.table('e7_gfm', t, 'E7: score ~ arm + pre_disc (total score only)')
     # Subscores DESCRIPTIVE only (decided 22/12: 4-item TAUGHT omega .25-.34 in pilot 2): no tests.
     rep.table('e7_gfm_subscores', df.groupby('arm').agg(taught_mean=('gfm_taught', 'mean'), taught_sd=('gfm_taught', 'std'), untaught_mean=('gfm_untaught', 'mean'), untaught_sd=('gfm_untaught', 'std'), n=('gfm_total', 'count')).round(2).reset_index(),
-              'E7 subscores by arm, descriptive only (TAUGHT items 1,2,4,10 of 4; UNTAUGHT items 3,5-9 of 5); no tests')
+              'E7 subscores by arm, descriptive only (TAUGHT items 1,2,4,10 of 4; UNTAUGHT items 3,5-9 of 6); no tests')
     G = df[[f'gfm{n}' for n in range(1, 11)]].to_numpy()
     rel = [{'scale': name, 'k': len(idx), 'kr20': kr20(G[:, [i - 1 for i in idx]]), 'omega': omega_total(G[:, [i - 1 for i in idx]])}
            for name, idx in (('GFM total', range(1, 11)), ('TAUGHT', GFM_TAUGHT), ('UNTAUGHT', GFM_UNTAUGHT))]
@@ -668,8 +820,8 @@ def analyse_main(df_all, long_all, rep, retest_payloads, items, unblind, dups):
     if retest_payloads is not None:
         retest(df, retest_payloads, items, rep, ref, unblind, arms)
 
-    rep.h('Decisions to settle before preregistering')
-    rep.p('\n'.join(f'- {x}' for x in DECIDE_LIST))
+    rep.h('Analysis choices fixed before preregistration')
+    rep.p('\n'.join(f'- {x}' for x in DECISIONS))
     return df_x
 
 
@@ -756,7 +908,7 @@ def retest(df, payloads, items, rep, ref, unblind, arms):
                      'in_window': RETEST_WINDOW_DAYS[0] <= days <= RETEST_WINDOW_DAYS[1] and t1 <= RETEST_HARD_CLOSE, **s})
     rt = pd.DataFrame(rows)
     rep.p(f'Retest rows: {len(payloads)}; code not in the analysed sample: {unknown}; repeated code: {dup}; '
-          f'outside the 7-10 day window or after 29/12: {int((~rt["in_window"]).sum()) if len(rt) else 0} (excluded).')
+          f'outside the 7-10 day window or after {RETEST_HARD_CLOSE:%d/%m/%Y}: {int((~rt["in_window"]).sum()) if len(rt) else 0} (excluded).')
     m = df.merge(rt, on='sessionId', how='left')
     att = []
     for a in arms:
@@ -791,7 +943,8 @@ def analyse_pilot(df_all, long_all, rep):
         r_pz = ok['post_disc'].corr(ok['pilotz_disc']) if len(ok) > 2 else np.nan
         rr.append({'sessions': label, 'n': len(ok), 'r_post_vs_Z': r_pz,
                    'r_pre_vs_post': ok['pre_disc'].corr(ok['post_disc']) if len(ok) > 2 else np.nan,
-                   'rule_r_ge_.6': 'PASS' if r_pz >= .6 else 'FAIL'})
+                   'r_ci': '{:.2f} to {:.2f}'.format(*np.tanh(np.arctanh(r_pz) + np.array([-1.96, 1.96]) / np.sqrt(len(ok) - 3))) if len(ok) > 3 else '',
+                   'point_estimate_ge_.6': r_pz >= .6})
     rep.table('pilot_reliability_rule', pd.DataFrame(rr),
               'reliability rule (4.2): discernment correlation post-test vs form Z >= .6; KR-20 per part in pilot_forms')
     rep.p(f'Pilot sessions failing the exclusion rules: {int(df["excluded"].sum())} of {len(df)}.')
@@ -834,14 +987,15 @@ def disclosure_safe(df, min_cell=5):
     return out
 
 
-DECIDE_LIST = [
+DECISIONS = [
     'Speed rule: the median is taken over all received non-pilot sessions, before other exclusions.',
     'Straight-lining: the same yes/no answer on all 24 pre- and post-test items.',
     "d: adjusted difference / pooled within-arm SD of the raw outcome; d' uses the log-linear correction.",
     'Trick naming: yes + the correct trick, over all 8 manipulative items (not only over hits).',
     'H2 covariate: pre-test discernment (no pre-test appeal exists).',
+    'Decided 23/12: HC3 standard errors in the planned models; d-prime co-analysis; mixed model with random people and items; taught-vs-transfer test; E3 descriptive.',
     'E7 model: score ~ arm + pre-test discernment, without form order (as worded in the proposal).',
-    'Retest window: 7-10 local calendar days after the session, and no later than 29/12 (Vietnam time).',
+    'Retest window: 7-10 local calendar days after the session, and no later than 7/1/2027 (Vietnam time).',
 ]
 
 

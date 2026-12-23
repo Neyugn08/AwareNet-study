@@ -35,6 +35,7 @@ const server = http.createServer((req, res) => {
   await page.goto(`http://localhost:${port}/index.html?dev=1&arm=${arm}&order=${order}${pilot === '1' ? '&pilot=1' : ''}`);
 
   let shot = 0;
+  const strips = [];
   const seen = new Set();
   for (let guard = 0; guard < 400; guard++) {
     const state = await page.evaluate(() => {
@@ -53,6 +54,8 @@ const server = http.createServer((req, res) => {
     }
     if (state.done) break;
     if (state.browsing) {
+      const strip = await page.$('.an-why');
+      if (strip) strips.push(await strip.evaluate((el) => el.tagName));
       await page.waitForSelector('.sim-foot .btn:not([disabled])', { timeout: 15000 });
       if (arm === 'C' && (await page.$('.an-more-btn'))) await page.click('.an-more-btn'); // exercise "Xem thêm"
       await page.click('.sim-foot .btn');
@@ -104,6 +107,8 @@ const server = http.createServer((req, res) => {
   expect(d.data.browse.length === 6 && d.data.browse.every((b) => b.q && b.durMs >= 2500), 'browsing');
   const flagged = d.data.browse.filter((b) => ['p1', 'p3', 'p4', 'p6'].includes(b.page));
   expect(flagged.every((b) => (arm === 'N' ? b.msg === null : b.msg && b.msg.arm === arm)), 'badge per arm');
+  if (arm !== 'N') expect(strips.length === 4 && strips.every((s) => s === (arm === 'C' ? 'BUTTON' : 'DIV')), 'manipulation line on every flagged page (text in P, button in C)');
+  else expect(!strips.length, 'no message in arm N');
   if (arm === 'C') expect(flagged.every((b) => b.msg.panelOpenMs > 1000 && b.msg.moreOpens === 1), 'card panel timing');
   expect(Object.keys(d.data.gfm.answers).length === 10, 'GFM');
   expect(d.data.baseline.ac1Pass && d.data.msg.ac2Pass, 'attention checks');

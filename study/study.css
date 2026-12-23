@@ -66,6 +66,7 @@ body.browsing #app { max-width: none; padding: 0; }
 .an-stack .an-why { display: flex; align-items: center; gap: 8px; width: calc(100% + 37px); box-sizing: border-box; margin: 8px -26px -7px -11px; padding: 7px 11px; background: rgba(252,165,165,.22); border-top: 1px solid #fca5a5; border-radius: 0 0 7px 7px; text-align: left; font-size: 13px; font-weight: 700; }
 .an-stack .an-why.open { background: rgba(252,165,165,.45); }
 .an-stack .an-why:hover { background: rgba(252,165,165,.5); }
+.an-stack .an-why.static, .an-stack .an-why.static:hover { background: rgba(252,165,165,.45); cursor: default; } /* arm P: text, not a button */
 .an-why .mark { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 17px; height: 17px; border-radius: 50%; border: 1.5px solid currentColor; font-size: 11px; font-weight: 800; line-height: 1; }
 .an-why .lbl { flex: 1 1 auto; }
 .an-why .chev { flex: none; font-size: 16px; line-height: 1; }
